@@ -16,6 +16,42 @@
 
 <table>
 <tr>
+<td width="88" align="center" valign="top"><a href="中文路径_ralphex/ralphex_中文计划路径_中文版.md"><img src="中文路径_ralphex/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[一个中文计划名，ralphex 在动手之前停了](中文路径_ralphex/ralphex_中文计划路径_中文版.md)**
+
+`core.quotePath` 开着，git 把中文计划名印成一串八进制外套 C 引号，建分支门禁逐位比，没有一个位置相同——唯一的 dirty 文件是计划自己，算成「别人的改动」，运行在动手之前中止。报错开出的解药 `git stash` 也救不了它，因为计划是 untracked。同一个比较点先后修过大小写与反斜杠，引号这种形状排在最后；修法在解析边界 unquote，git 的原始输出成了 fixture。
+
+<sub>2026-11-28 · [English](中文路径_ralphex/ralphex_Quoted_Plan_Name_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="停读卡死_ralphex/ralphex_SSE停读卡死_中文版.md"><img src="停读卡死_ralphex/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[一个停读的 SSE 客户端冻住了 ralphex 的整个 run](停读卡死_ralphex/ralphex_SSE停读卡死_中文版.md)**
+
+合盖的笔记本、冻住的标签页：客户端停止读取时 TCP 窗口归零，两边都不报错，go-sse 的同步分发就把整个 run、仪表盘的 5 秒心跳、所有会话的状态切换一起挂在那次 `Send` 上。这个功能的本末相抵：第一版自研 Hub 会把慢客户端的事件丢掉计个数，同一个 PR 里换成 go-sse 库，换掉的两个能力正好是这次 bug 的全部成分。修复把驱逐放回来，挪到写的 deadline 上，每次写前刷新。
+
+<sub>2026-11-28 · [English](停读卡死_ralphex/ralphex_Stalled_SSE_Subscriber_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="间接动作_pypdf/pypdf_间接引用动作字典_中文版.md"><img src="间接动作_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[动作字典存在间接引用里，add_action 判错了类型](间接动作_pypdf/pypdf_间接引用动作字典_中文版.md)**
+
+动作字典以间接引用存放——对象语的合法形式，多个 producer 就这么写——`add_action()` 报类型错，报的是引用自己的类型，指向物形状全对。同一个类下标自动解引用、继承来的 `get()` 不，外层两道保险内层一道没有。第一道修完露出克隆路径的第二道：`/Next` 链以 null 收尾的文件，单是 `add_page()` 就报 `AttributeError`。6.15.0 起 16 个版本逐个 tag 核过全带，7.1.0 起修好。
+
+<sub>2026-11-28 · [English](间接动作_pypdf/pypdf_Indirect_Action_Dictionary_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
 <td width="88" align="center" valign="top"><a href="加法交换律_pypdf/pypdf_加法交换律_中文版.md"><img src="加法交换律_pypdf/assets/icon.svg" width="64"></a></td>
 <td valign="top">
 
@@ -467,6 +503,9 @@ PostgreSQL 代理 pgdog 连续跑了 12 天以后，定时任务全都不再触�
 
 | 工程 | 跑出来的是什么 |
 | --- | --- |
+| [plan_path_demo](中文路径_ralphex/plan_path_demo/) | 两版 `extractPathFromPorcelain` 逐字取出（去 receiver）配调用方的循环；e2e 建真实临时仓库、只留未跟踪的计划文件，把 `git status --porcelain -uall` 的原始输出喂两个门禁；六个场景两列对照，后四个手定行中三行修前修后逐字不变 |
+| [sse_freeze_demo](停读卡死_ralphex/sse_freeze_demo/) | 真 socket 跑四相约 20 秒：PLAIN 相的 `Publish` 不返回、堆栈停在 `Joe.start`，ONESHOT 相证明 deadline 不刷新会误杀健康客户端，AFTER 相停读 1 秒内被摘、其后 10×32 KiB 约 2 ms 发完，REPLAY 相带 `Last-Event-Id` 重连从 id 2 起补发 |
+| [action_indirect_demo](间接动作_pypdf/action_indirect_demo/) | 父提交/合并提交两版 pypdf 各 60 文件 vendor，四个用例各在隔离子进程里跑并断言 `pypdf.__file__` 落在 vendor；修前列 ParseError/TypeError/AttributeError 消息逐字，修后列引用存留、null 尾重读仍是 null |
 | [pagerange_demo](加法交换律_pypdf/pagerange_demo/) | 两个固定提交的完整 pypdf 包各 60 文件原样 vendor，10 页文档上把两种写法与一组真 gap 各跑一遍合并与 `writer.append`，看修前哪一顺序抛、修后两顺序页数是否一致；两份包逐文件差分只有 `pagerange.py` |
 | [plan_bracket_demo](空方括号_ralphex/plan_bracket_demo/) | 两版 `pkg/plan/parse.go` 原样放进 `before/` 与 `after/`，同一份计划交给两版；13 个合成用例加仓库 `docs/plans/` 里 16 行真实任务逐行放回未勾选，看完成门在哪一版放行、`[` 与 `]` 之间只有一个 tab 时又怎么判 |
 | [trailing_newline_demo](格式尾随换行_jsonschema/trailing_newline_demo/) | 三个包（rfc3339-validator 0.1.4、rfc3987 1.3.8、fqdn 1.6.0）的发布版文件原样 vendor，七个 `format` 的裸值与「裸值 + 换行」共 14 条并排跑，看发布版怎么全部放行、每次委托前加一句 `endswith` 之后怎么全部拒绝 |

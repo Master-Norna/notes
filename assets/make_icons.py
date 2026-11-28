@@ -45,6 +45,9 @@ TOPICS = {
     "格式尾随换行_jsonschema": ("fence", "bar", "truncate"),  # 正则只画到 Z，末尾那一段没吃到
     "空方括号_ralphex": ("ring", "bar", "missing"),  # 一圈格子都该有内容，这一格空着也算数
     "加法交换律_pypdf": ("row", "bar", "gap"),  # 同样两段区间，看谁写在前面，中间那个空区间才冒得出 gap
+    "中文路径_ralphex": ("row", "bar", "shift"),  # 行在位，名字印出来的形状却对不上，门禁认不出
+    "停读卡死_ralphex": ("row", "bar", "overflow"),  # 一头不取，事件一格一格全堆在后面
+    "间接动作_pypdf": ("steps", "tick", "gap"),  # 指针链上取到的还是引用本身，链在这一格断
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----

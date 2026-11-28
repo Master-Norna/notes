@@ -1,0 +1,28 @@
+{
+  "upstream": "py-pdf/pypdf",
+  "pr": "https://github.com/py-pdf/pypdf/pull/4373",
+  "parent": {
+    "sha": "6d4a358dacececb9cfdf7bd67d0cad29a1ee4ca0",
+    "tarball_sha256": "16A2DE46DE04E906D2D597EC7683480DDAA5744D813B104EB8BEB45F5A790A67",
+    "actions_file_sha256": "9ad300bde70c006ba9484e0d78296103c0dcdafa75038248f3bde6a988cd6c4b"
+  },
+  "merged": {
+    "sha": "757b0fba5d008d8bd568b3b155e85894a272c544",
+    "tarball_sha256": "D0DABF904B31DFE202358859117A8A396E988F6409A121A4F1A446F2FFA3A593",
+    "actions_file_sha256": "669a3c3f08082d586031c3bd26331bac6a0914e1beb884d8c8d7b7a8da35a67a"
+  },
+  "vendor": {
+    "parent": {
+      "files": 60,
+      "bytes": 1787163
+    },
+    "merged": {
+      "files": 60,
+      "bytes": 1787566
+    }
+  },
+  "license": "LICENSE (pypdf)",
+  "measured_with": {
+    "python": "3.12.14"
+  }
+}
