@@ -1,0 +1,38 @@
+{
+  "upstream": "py-pdf/pypdf",
+  "prs": [
+    "https://github.com/py-pdf/pypdf/pull/4550",
+    "https://github.com/py-pdf/pypdf/pull/4558"
+  ],
+  "security_fix": "https://github.com/py-pdf/pypdf/pull/4532",
+  "builds": {
+    "711": {
+      "sha": "47cc06bdcc86b86754d477e041d6bc069e233a59",
+      "tarball_sha256": "327a036eb636e682db86add7cdc72acc92f0eb1b7828c743ba79980bcbdcbdce",
+      "files": 60,
+      "bytes": 1807892
+    },
+    "720": {
+      "sha": "23829a7a81026242e45f90639ad0fdfdef6de9ee",
+      "tarball_sha256": "5069b99fbb4adac693044343a5dbd597ee1168dc15e8535c6c696d4f7c668b82",
+      "files": 60,
+      "bytes": 1835608
+    },
+    "cmykfix": {
+      "sha": "13df9dd2d302399662c00d0c87eed9f5b7b7f742",
+      "tarball_sha256": "c2ef5865a33954ca06dbb7bc67b86beaaaf76cb1dba515e997c58e06be645d42",
+      "files": 60,
+      "bytes": 1847788
+    },
+    "merged": {
+      "sha": "075b6ed22591ad4ea7f12a5dbf6ff5f25de135ef",
+      "tarball_sha256": "a5432e0a9f997cba27f87665972d35fa43b5d0ef9ef1be00100a8f6e80d9ba53",
+      "files": 60,
+      "bytes": 1848088
+    }
+  },
+  "license": "LICENSE (pypdf)",
+  "measured_with": {
+    "python": "3.12.14"
+  }
+}

@@ -16,6 +16,18 @@
 
 <table>
 <tr>
+<td width="88" align="center" valign="top"><a href="调色板查找_pypdf/pypdf_调色板查找_中文版.md"><img src="调色板查找_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[pypdf 7.2.0 的 /Indexed 图：hival 999 抛 ValueError，CMYK base 变成 12,428 B 的 TIFF](调色板查找_pypdf/pypdf_调色板查找_中文版.md)**
+
+7.2.0 里那次把查找表限到 255 的安全修复，顺手把调色板处理搬进了新函数。搬运留下两处：认不出的 base 让 `nb` 归零，切片把查找表截成空字节串，长度检查用同一个乘积，`0 != 0` 放行，`putpalette()` 在已经转成 RGB 的图上抛 `ValueError: illegal image mode`；另一处让 CMYK base 的图从 190 字节的 PNG 变成 12,428 字节的未压缩 TIFF。两个修复在四天后先后合入，至今没发版，退到 7.1.1 可以避开。
+
+<sub>2026-12-01 · [English](调色板查找_pypdf/pypdf_Indexed_Palette_Lookup_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
 <td width="88" align="center" valign="top"><a href="中文路径_ralphex/ralphex_中文计划路径_中文版.md"><img src="中文路径_ralphex/assets/icon.svg" width="64"></a></td>
 <td valign="top">
 

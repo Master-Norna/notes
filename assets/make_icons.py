@@ -48,6 +48,7 @@ TOPICS = {
     "中文路径_ralphex": ("row", "bar", "shift"),  # 行在位，名字印出来的形状却对不上，门禁认不出
     "停读卡死_ralphex": ("row", "bar", "overflow"),  # 一头不取，事件一格一格全堆在后面
     "间接动作_pypdf": ("steps", "tick", "gap"),  # 指针链上取到的还是引用本身，链在这一格断
+    "调色板查找_pypdf": ("hatch", "bar", "truncate"),  # 查找表按 (hival+1)*nb 切片，乘积归零，那一条只剩虚线
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----
