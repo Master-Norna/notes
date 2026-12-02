@@ -1,15 +1,15 @@
 # `MATCH(` 少一个空格，skylos 跳过了 8 条安全规则，其中 5 条 HIGH
 
-`name` 直接拼进 Cypher 的引号里，输入里带一个单引号，查询结构就变了。skylos 为这种写法准备了规则 `SKY-D211`，MEDIUM，消息开头是「a value is interpolated inside a quoted string of the Cypher text, so a quote or backslash in it changes the query」。可对下面这段代码，它不报：
+skylos 是一个 Python 静态扫描器，查死代码、安全、密钥、质量与依赖。它有一条 MEDIUM 规则 `SKY-D211`，管 Cypher 查询里拼进引号的变量。`MATCH(` 和 `MATCH (` 只差一个空格，5.7.0 之前它只认后者：预筛表只认带空格的 `"match ("`，没命中，整份文件就不进 `scan_python_security_gaps()`，这一支的 8 条规则一起跳过，其中 5 条 HIGH。这个洞由 [#1227](https://github.com/duriantaco/skylos/pull/1227) 引入、[#1228](https://github.com/duriantaco/skylos/pull/1228) 补上，两者都在 2026-11-13 进 `main`，相隔不到八小时。5.6.0（2026-11-11）及更早没有 `SKY-D211`；5.7.0（2026-11-19）起预筛与规则一致，`pip install -U skylos` 即到位。
+
+`name` 直接拼进 Cypher 的引号里，输入里带一个单引号，查询结构就变了。`SKY-D211` 管的就是这种写法，MEDIUM，消息是「a value is interpolated inside a quoted string of the Cypher text, so a quote or backslash in it changes the query」。5.7.0 之前，对下面这段代码它不报：
 
 ```python
 def find(graph, name):
     return graph.query(f"MATCH(p:Person {{name: '{name}'}}) RETURN p")
 ```
 
-把 `MATCH(` 改成 `MATCH (`，同一条规则就报了，差别只有一个空格。挡在中间的是 `danger.py` 里那张 16 个词的预筛表：它只认带空格的 `"match ("`，没命中，整份文件就不进 `scan_python_security_gaps()`——和 D211 坐同一条船的 8 条规则一起被跳过，其中 5 条 HIGH。
-
-2026-11-13 06:37 UTC，[#1227](https://github.com/duriantaco/skylos/pull/1227) 把 D211 合进 `main`；八小时后，[#1228](https://github.com/duriantaco/skylos/pull/1228) 来补这个空格。两者都在 5.7.0（2026-11-19）里，5.6.0 及更早没有 D211。`pip install -U skylos` 装到的是预筛与规则一致的版本。
+把 `MATCH(` 改成 `MATCH (`，同一条规则就报了——差别只有一个空格，预筛表里那 3 个 Cypher 字面量都带空格。
 
 ## 门口那张词表
 
@@ -137,14 +137,34 @@ def mentions_graph_query(source: str) -> bool:
 
 这组数就是复现工程里 `python -B run.py --measure <skylos 源码树>/skylos` 的输出：`files 1042`、`merged hint 10`、`wide \b hint 162`、`parent literals 2`。
 
+## 在三个发行版上跑同一对文件
+
+两个文件内容一样，只有 `MATCH` 后面那个空格不同，各存成 `cypher_space.py` 和 `cypher_nospace.py`，放在同一个目录。我在本机用 PyPI 上三个版本各跑一遍 `skylos probe --danger`（banner 与「Not checked」清单略去）：
+
+```console
+$ pip install skylos==5.6.0 && skylos probe --danger
+Static Analysis Results · 2 files analysed
+Found 0 issues.
+
+$ pip install skylos==5.7.0 && skylos probe --danger
+Static Analysis Results · 2 files analysed
+Found 2 issues: security 2.
+
+$ pip install skylos==5.9.0 && skylos probe --danger
+Static Analysis Results · 2 files analysed
+Found 2 issues: security 2.
+```
+
+5.6.0 一条不报。我先读了两份词表再跑这三个版本，数字对得上：5.6.0 的 `python_security_gaps.py` 里 `SKY-D211` 出现 0 次，所以不是预筛挡住了带空格的那条，是规则还没进来。5.7.0 与 5.9.0 的两条分别落在 `cypher_nospace.py:5` 和 `cypher_space.py:5`，规则 ID 都是 `SKY-D211`——`cypher_nospace.py:5` 正是 #1228 补上的那一条。这个文件里没有 `requests`、`subprocess` 这些词，旧字面量一条都不命中，5.7.0 仍能对它报出 D211，说明预筛在纯 Cypher 文件上也放行了。
+
 ## 哪些版本带着它
 
-- 5.6.0（2026-11-11 发布）及更早：`python_security_gaps.py` 里没有 `SKY-D211`，预筛里也没有那三个 Cypher 字面量。开头那段代码在 5.6.0 上不报，不是被预筛挡住，是规则还没进来。
+- 5.6.0（2026-11-11 发布）及更早：`python_security_gaps.py` 里没有 `SKY-D211`，预筛里也没有那三个 Cypher 字面量——上面三个版本的对照里，5.6.0 对两种写法都是 0 条。
 - #1227 与 #1228 同在 2026-11-13 进 `main`，相隔不到八小时。5.7.0（2026-11-19）是第一个同时带上两者的发行版，从它起预筛和规则一致；现在最新是 5.9.0（2026-12-01）。
 - 只有 #1227 的那段窗口只存在于 `main` 上，从 11-13 06:37 到 #1228 合并，没有进过任何发行版——5.6.0 早于它，5.7.0 已经带上修复。
 - 窗口里被跳过的是 `scan_python_security_gaps()` 的 8 个规则 ID，其中 5 条 HIGH。扫描不会因此报错，退出码照常，只是这一支没有输出。
 
-要判断一棵树是不是这个窗口，看 `skylos/rules/danger/danger.py` 的预筛元组：同时有 `"match ("` 和 13 个通用词、又没有 `mentions_graph_query`，就是 #1227 到 #1228 之间的形状。5.6.0 的元组里没有 `"match ("`，5.7.0 起换成了 `mentions_graph_query`。
+要判断一棵树是不是这个窗口，看 `skylos/rules/danger/danger.py` 的预筛元组：同时有 `"match ("` 和 13 个通用词、又没有 `mentions_graph_query`，就是 #1227 到 #1228 之间的形状。三个 wheel 解压后按文件数：5.6.0 的 `danger.py` 里 `mentions_graph_query` 0 次、`"match ("` 0 次，`python_security_gaps.py` 里 `SKY-D211` 0 次；5.7.0 与 5.9.0 这两份文件分别是 2 次、0 次、1 次。
 
 复现工程在仓库 `漏扫_skylos/prefilter_demo/`：`python -B run.py --test` 打出上面的对照表和两种 hint 的耗时，只用标准库；`--measure <dir>` 在任意 Python 源码树上数三种匹配各命中多少文件。
 
