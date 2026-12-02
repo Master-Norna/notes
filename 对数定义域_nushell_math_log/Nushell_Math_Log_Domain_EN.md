@@ -1,4 +1,6 @@
-# It caught 1 and NaN. ∞ got through.
+# `math log` with base 1 returns inf: Nushell 0.116.1 let 1, ∞ and NaN through
+
+On Nushell 0.116.1, `math log` answers all three inputs that lie outside the domain, and not one of them is an error:
 
 ```nushell
 > 2 | math log 1
@@ -9,7 +11,9 @@ NaN
 0.0
 ```
 
-Three real commands on Nu 0.116.1, and not one of them is an error. The same command with `2 | math log 0` is rejected, and the message says `Base has to be greater 0`. So whether the base is valid is something the command handles; it just does not think 1 and ∞ are invalid.
+The same command with `2 | math log 0` is rejected, and the message says `Base has to be greater 0`. So whether the base is valid is something the command handles; it just does not think 1 and ∞ are invalid.
+
+0.116.1 and everything before it behave this way. [#19127](https://github.com/nushell/nushell/pull/19127) merged on 2026-10-10, and the fix shipped in 0.117.0 (2026-11-10). `cargo install nu --locked` gets the fixed version.
 
 `math log` computes `f64::log`. By definition `log_b(x) = ln x / ln b`. With base 1, `ln 1 = 0`, the denominator is zero, and the only possible results are ±∞ or the `0 / 0` NaN. With base ∞, `ln ∞ = ∞`, and any finite input divided by it gives 0. All of these print. All of them look like numbers.
 
@@ -161,9 +165,9 @@ The 35 pairs both versions answer (5 valid bases × 7 valid inputs) are identica
 
 The same harness was then pointed at the official 0.116.1 binary: ten commands, and every output matched the extracted parent version, including `inf` from `2 | math log 1` and `0.0` from `2 | math log inf`.
 
-The scope should be clear. This runs extracted functions, not a Nushell build: no parser, no pipeline, no const evaluation. `run_const` calls the same `require_*`, but the demo does not run it. The floating-point part ran only on this Windows machine; other platforms' libm were not tested. As for which release carries the fix: the merge is dated 2026-10-10, 0.116.1 shipped on 2026-10-04, and as of 2026-10-31 the newest tag in the repository is still 0.116.1.
+This comparison runs functions extracted from three fixed `log.rs` files, not a Nushell build: no parser, no pipeline, no const evaluation. `run_const` calls the same `require_*`, and the demo does not run it. The floating-point results come from this Windows machine's libm. The merge is dated 2026-10-10, and 0.117.0 (2026-11-10) is the first release that carries it.
 
-One footnote: the parent of this merge is exactly the merge commit of the bytes-remove fix in the same repository. The two merges are 46 seconds apart.
+The parent of this merge is exactly the merge commit of the bytes-remove fix in the same repository. The two merges are 46 seconds apart.
 
 ## 8. Two ways to miss
 
@@ -173,4 +177,4 @@ Turning it around pays forward too: the next strange float value will land in th
 
 The [offline reproduction project](math_log_demo/) keeps the fixed `log.rs` of the parent, the first draft and the merge, extracts `require_*` and `operate` at build time, and ships the upstream MIT licence, source SHAs and hashes; commands, numbers and scope are in the [project README](math_log_demo/README.md). It compiles the extracted functions directly, needs no full Nushell, and runs offline.
 
-The final implementation discussed here was [merged with #19127](https://github.com/nushell/nushell/commit/73f0a8983aa2f99b1e9e9383c983caf9244fadce).
+Upstream: `nushell/nushell`, [#19127](https://github.com/nushell/nushell/pull/19127), parent commit [65a22bfa](https://github.com/nushell/nushell/commit/65a22bfa4512e061ef7142914d032e2ad4a5d2ae), merge commit [73f0a898](https://github.com/nushell/nushell/commit/73f0a8983aa2f99b1e9e9383c983caf9244fadce).

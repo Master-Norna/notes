@@ -1,4 +1,4 @@
-# A Chinese plan name, and ralphex stops before any work
+# A plan file named `修复登录.md`, and ralphex v1.7.0 stops before any work
 
 A plan file `docs/plans/修复登录.md` in a scratch repository — `git status --porcelain -uall` reports it as:
 
@@ -8,7 +8,7 @@ A plan file `docs/plans/修复登录.md` in a scratch repository — `git status
 
 Four Chinese characters, 12 bytes, become 36 octal digits wrapped in a pair of double quotes. Before ralphex creates its branch it asks one thing — "are there dirty files other than the plan?" — and compares that line with the caller's `docs/plans/修复登录.md`. However many times you align them, they do not align. The gate finds uncommitted changes, the run aborts before any work begins, and the file list in the error shows, in C-escaped form, the very plan file it is about to execute.
 
-What is affected is not only Chinese: git quotes any filename holding non-ASCII bytes — Japanese, Korean, accented Latin, emoji. This comparison point has looked like this since the feature landed in February 2026, and it is still in the newest release, [v1.7.0](https://github.com/umputun/ralphex/releases/tag/v1.7.0) (2026-09-07); the fix is in [ralphex #485](https://github.com/umputun/ralphex/pull/485), merged to `main` on 2026-11-22, and it has not shipped in any release. There are two ways around it on a current version: give the plan file an ASCII name, or commit the plan to the default branch first.
+What is affected is not only Chinese: git quotes any filename holding non-ASCII bytes — Japanese, Korean, accented Latin, emoji. This comparison point has looked like this since the feature landed in February 2026, and it is still in the newest release, [v1.7.0](https://github.com/umputun/ralphex/releases/tag/v1.7.0) (2026-09-07); the fix is in [ralphex #485](https://github.com/umputun/ralphex/pull/485), merged to `main` on 2026-11-22, and as of 2026-12-01 it has not shipped in any release. There are two ways around it on a current version: give the plan file an ASCII name, or commit the plan to the default branch first.
 
 ## A quoted form against a plain name
 
@@ -78,7 +78,7 @@ The first two options fail in the most common case — **a plan just written, un
 
 The branch name is derived from the plan filename the same way: `ExtractBranchName` strips the `.md` extension, a leading date prefix, and a leading hyphen, and leaves the rest alone. So the branch name in the error's title is `修复登录`, while the list shows the same file in escaped form — one error, and the plan file appears under two names.
 
-Incidentally, this gate is only fatal in non-worktree mode; in worktree mode the same dirty judgment prints a warning.
+This gate is only fatal in non-worktree mode; in worktree mode the same dirty judgment prints a warning.
 
 ## The fix is five lines
 

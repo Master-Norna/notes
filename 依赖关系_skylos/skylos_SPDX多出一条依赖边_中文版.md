@@ -1,6 +1,12 @@
-# SPDX 说 app 依赖 child，其实只是「够得着」
+# SPDX 里多出一条根依赖：skylos 5.4.0 把「够得着」当成了「直接声明」
 
-一份 Yarn Berry 工作区导出成 SPDX 2.3，`relationships` 里有三条边：
+一份 Yarn Berry 工作区导出成 SPDX 2.3，`relationships` 里出现了三条 `DEPENDS_ON`，其中一条说根包直接依赖 `child`。`yarn.lock` 里 `app` 的 dependencies 只有 `parent`，`child` 是 `parent` 的可选依赖，工作区从没直接声明过它。
+
+root 的 `DEPENDS_ON` 是「直接依赖」的机读版本。查许可证政策、回答「我们直接依赖了哪些包」，都从这条边出发（[SPDX 2.3 relationships](https://spdx.github.io/spdx-spec/v2.3/relationships-between-SPDX-elements/)）。多一条，等于把一个只在依赖树里的包算成了我们自己挑的。
+
+5.4.0 及更早都这样，[skylos #1179](https://github.com/duriantaco/skylos/pull/1179) 修的就是它，改动是删掉一个 `or` 分支，修复随 5.5.0（2026-11-10）发行。`pip install -U skylos` 即可。
+
+那三条边是这样：
 
 ```json
 {"spdxElementId": "SPDXRef-RootPackage", "relationshipType": "DEPENDS_ON",
@@ -11,15 +17,9 @@
  "relatedSpdxElement": "SPDXRef-Package-npm-child-2.0.0-4c33f08f2a"}
 ```
 
-第三条对不上。`yarn.lock` 里 `app` 的 dependencies 只有 `parent`，`child` 是 `parent` 的可选依赖，工作区从没直接声明过它。可 SPDX 说根包依赖它。
-
-root 的 `DEPENDS_ON` 是「直接依赖」的机读版本。查许可证政策、回答「我们直接依赖了哪些包」，都从这条边出发。多一条，等于把一个只在依赖树里的包算成了我们自己挑的。
-
-[skylos #1179](https://github.com/duriantaco/skylos/pull/1179) 修的就是这一条，改动是删掉一个 `or` 分支。
-
 ## 收集器记了两个字段，回答的是两个问题
 
-Yarn 收集器读 `yarn.lock` 后，从每个 workspace 根出发做一遍遍历。每走到一条边，就往两个地方各记一笔：
+[Yarn 收集器](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/skylos/rules/sca/yarn_lockfile.py)读 `yarn.lock` 后，从每个 workspace 根出发做一遍遍历。每走到一条边，就往两个地方各记一笔：
 
 ```python
 usage[target].add((root, target_optional))
@@ -39,7 +39,7 @@ kinds[target].add("direct" if direct else "transitive")
 
 ## 导出器把「够得着」当成了「直接」
 
-修前 `spdx.py:67` 的判断：
+修前 [`spdx.py:67`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/skylos/reporting/spdx.py#L67) 的判断：
 
 ```python
 def _is_direct(occurrence: dict) -> bool:
@@ -58,21 +58,13 @@ def _is_direct(occurrence: dict) -> bool:
 
 ## 三组对照
 
-复现工程把上游测试里的 Yarn 夹具原样拿来（`test/test_sbom_lockfiles.py` 的 `_berry()`），只改 `app` 的声明做出一组差异，各跑合并前后两版：
+复现工程把上游测试里的 Yarn 夹具原样拿来（[`test_sbom_lockfiles.py`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/test/test_sbom_lockfiles.py) 的 `_berry()`），只改 `app` 的声明做出一组差异，各跑合并前后两版：
 
-```text
-== transitive_child
-  before parent -> child, root -> child, root -> parent
-  after  parent -> child, root -> parent
-
-== also_direct
-  before parent -> child, root -> child, root -> parent
-  after  parent -> child, root -> child, root -> parent
-
-== incomplete_graph
-  before root -> child, root -> parent
-  after  root -> parent, root .. child (OTHER)
-```
+| 用例 | 修前（`4481fea7`） | 修后（`bf6215f0`） |
+| --- | --- | --- |
+| `transitive_child` | `parent -> child`、`root -> child`、`root -> parent` | `parent -> child`、`root -> parent` |
+| `also_direct` | `parent -> child`、`root -> child`、`root -> parent` | `parent -> child`、`root -> child`、`root -> parent` |
+| `incomplete_graph` | `root -> child`、`root -> parent` | `root -> parent`、`root .. child (OTHER)` |
 
 第一组是症状：修前多一条 `root -> child`，修后只剩 `parent -> child`。第二组把 `child` 也写进 `app` 的 dependencies，两版的边完全相同——真声明本来就该有那条边。第三组见下一节。
 
@@ -124,8 +116,4 @@ venv/Scripts/python -B run.py --test
 
 用例里的 `yarn.lock` 用上游夹具的同一份内容生成，两版各起一个子进程，`sys.path` 只指向其中一版，`parse_yarn_lock` 与 `spdx_document` 都是上游原码。三组结果在 `--test` 里逐条断言；`--json` 会把两版关系与提交号一起写出。
 
-## 参考
-
-- skylos PR [#1179](https://github.com/duriantaco/skylos/pull/1179)；父提交 [`4481fea7`](https://github.com/duriantaco/skylos/commit/4481fea70b5a7ccab9e4b362a42c2ebb4f3608ea)、合并提交 [`bf6215f0`](https://github.com/duriantaco/skylos/commit/bf6215f02f27d58c9c07ac57731505e65f76f8ad)。
-- 改动文件：[`skylos/reporting/spdx.py`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/skylos/reporting/spdx.py)、[`test/test_sbom_lockfiles.py`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/test/test_sbom_lockfiles.py)。
-- 收集器：[`yarn_lockfile.py`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/skylos/rules/sca/yarn_lockfile.py) 的遍历与字段写入；规范：[SPDX 2.3 relationships](https://spdx.github.io/spdx-spec/v2.3/relationships-between-SPDX-elements/)。
+上游：`duriantaco/skylos`，[#1179](https://github.com/duriantaco/skylos/pull/1179)，父提交 [4481fea7](https://github.com/duriantaco/skylos/commit/4481fea70b5a7ccab9e4b362a42c2ebb4f3608ea)，合并提交 [bf6215f0](https://github.com/duriantaco/skylos/commit/bf6215f02f27d58c9c07ac57731505e65f76f8ad)。

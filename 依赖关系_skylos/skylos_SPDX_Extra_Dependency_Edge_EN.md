@@ -1,6 +1,12 @@
-# SPDX says app depends on child; it only reaches it
+# An extra root dependency in SPDX: skylos 5.4.0 counted "reachable" as "declared"
 
-A Yarn Berry workspace exported to SPDX 2.3, with three edges in `relationships`:
+A Yarn Berry workspace exported to SPDX 2.3 comes out with three `DEPENDS_ON` edges in `relationships`, one of which says the root package depends directly on `child`. In `yarn.lock`, `app`'s dependencies list only `parent`; `child` is an optional dependency of `parent`, and the workspace never declared it.
+
+A root-level `DEPENDS_ON` is the machine-readable form of "direct dependency". Checking licence policy and answering "which packages do we depend on directly" both start from these edges ([SPDX 2.3 relationships](https://spdx.github.io/spdx-spec/v2.3/relationships-between-SPDX-elements/)). One extra edge means a package that only exists in the dependency tree gets counted as one we picked ourselves.
+
+5.4.0 and earlier behave this way. [skylos #1179](https://github.com/duriantaco/skylos/pull/1179) fixes that one edge, and the change is deleting one `or` branch; 5.5.0 (2026-11-10) is the first release that carries it. `pip install -U skylos` gets it.
+
+The three edges:
 
 ```json
 {"spdxElementId": "SPDXRef-RootPackage", "relationshipType": "DEPENDS_ON",
@@ -11,15 +17,9 @@ A Yarn Berry workspace exported to SPDX 2.3, with three edges in `relationships`
  "relatedSpdxElement": "SPDXRef-Package-npm-child-2.0.0-4c33f08f2a"}
 ```
 
-The third one does not add up. In `yarn.lock`, `app`'s dependencies list only `parent`; `child` is an optional dependency of `parent`, and the workspace never declared it. Yet SPDX says the root package depends on it.
-
-A root-level `DEPENDS_ON` is the machine-readable form of "direct dependency". Checking licence policy and answering "which packages do we depend on directly" both start from these edges. One extra edge means a package that only exists in the dependency tree gets counted as one we picked ourselves.
-
-[skylos #1179](https://github.com/duriantaco/skylos/pull/1179) fixes that one edge, and the change is deleting one `or` branch.
-
 ## The collector records two fields, answering two questions
 
-After reading `yarn.lock`, the Yarn collector walks outward from each workspace root. Every edge it traverses writes to two places:
+After reading `yarn.lock`, the [Yarn collector](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/skylos/rules/sca/yarn_lockfile.py) walks outward from each workspace root. Every edge it traverses writes to two places:
 
 ```python
 usage[target].add((root, target_optional))
@@ -39,7 +39,7 @@ For `child`, `kinds` holds only `transitive`, while `usage` holds the root `""` 
 
 ## The exporter treats reachable as declared
 
-The check before the fix, `spdx.py:67`:
+The check before the fix, [`spdx.py:67`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/skylos/reporting/spdx.py#L67):
 
 ```python
 def _is_direct(occurrence: dict) -> bool:
@@ -58,21 +58,13 @@ The `SPDXID`s on both edges are derived from the purl: `_package_id()` replaces 
 
 ## Three comparisons
 
-The demo takes the Yarn fixture from the upstream tests as is (`_berry()` in `test/test_sbom_lockfiles.py`), changes only `app`'s declarations to make a set of variations, and runs both versions on each:
+The demo takes the Yarn fixture from the upstream tests as is (`_berry()` in [`test_sbom_lockfiles.py`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/test/test_sbom_lockfiles.py)), changes only `app`'s declarations to make a set of variations, and runs both versions on each:
 
-```text
-== transitive_child
-  before parent -> child, root -> child, root -> parent
-  after  parent -> child, root -> parent
-
-== also_direct
-  before parent -> child, root -> child, root -> parent
-  after  parent -> child, root -> child, root -> parent
-
-== incomplete_graph
-  before root -> child, root -> parent
-  after  root -> parent, root .. child (OTHER)
-```
+| Case | Before (`4481fea7`) | After (`bf6215f0`) |
+| --- | --- | --- |
+| `transitive_child` | `parent -> child`, `root -> child`, `root -> parent` | `parent -> child`, `root -> parent` |
+| `also_direct` | `parent -> child`, `root -> child`, `root -> parent` | `parent -> child`, `root -> child`, `root -> parent` |
+| `incomplete_graph` | `root -> child`, `root -> parent` | `root -> parent`, `root .. child (OTHER)` |
 
 The first is the symptom: one extra `root -> child` before the fix, only `parent -> child` after. The second also lists `child` in `app`'s dependencies, and both versions produce identical edges — a real declaration deserves that edge. The third is the next section.
 
@@ -124,8 +116,4 @@ venv/Scripts/python -B run.py --test
 
 Each case builds the same `yarn.lock` content as the upstream fixture and starts one subprocess per version, with `sys.path` pointing at exactly one of them; `parse_yarn_lock` and `spdx_document` are upstream code. All three results are asserted case by case in `--test`; `--json` writes both versions' relationships along with the commit hashes.
 
-## References
-
-- skylos PR [#1179](https://github.com/duriantaco/skylos/pull/1179); parent commit [`4481fea7`](https://github.com/duriantaco/skylos/commit/4481fea70b5a7ccab9e4b362a42c2ebb4f3608ea), merge commit [`bf6215f0`](https://github.com/duriantaco/skylos/commit/bf6215f02f27d58c9c07ac57731505e65f76f8ad).
-- Changed files: [`skylos/reporting/spdx.py`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/skylos/reporting/spdx.py), [`test/test_sbom_lockfiles.py`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/test/test_sbom_lockfiles.py).
-- The collector: the walk and field writes in [`yarn_lockfile.py`](https://github.com/duriantaco/skylos/blob/bf6215f02f27d58c9c07ac57731505e65f76f8ad/skylos/rules/sca/yarn_lockfile.py); the spec: [SPDX 2.3 relationships](https://spdx.github.io/spdx-spec/v2.3/relationships-between-SPDX-elements/).
+Upstream: `duriantaco/skylos`, [#1179](https://github.com/duriantaco/skylos/pull/1179), parent commit [4481fea7](https://github.com/duriantaco/skylos/commit/4481fea70b5a7ccab9e4b362a42c2ebb4f3608ea), merge commit [bf6215f0](https://github.com/duriantaco/skylos/commit/bf6215f02f27d58c9c07ac57731505e65f76f8ad).

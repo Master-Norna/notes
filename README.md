@@ -31,7 +31,7 @@
 <td width="88" align="center" valign="top"><a href="中文路径_ralphex/ralphex_中文计划路径_中文版.md"><img src="中文路径_ralphex/assets/icon.svg" width="64"></a></td>
 <td valign="top">
 
-**[一个中文计划名，ralphex 在动手之前停了](中文路径_ralphex/ralphex_中文计划路径_中文版.md)**
+**[计划文件叫 `修复登录.md`，ralphex v1.7.0 在动手之前停住](中文路径_ralphex/ralphex_中文计划路径_中文版.md)**
 
 `core.quotePath` 开着，git 把中文计划名印成一串八进制外套 C 引号，建分支门禁逐位比，没有一个位置相同——唯一的 dirty 文件是计划自己，算成「别人的改动」，运行在动手之前中止。报错开出的解药 `git stash` 也救不了它，因为计划是 untracked。同一个比较点先后修过大小写与反斜杠，引号这种形状排在最后；修法在解析边界 unquote，git 的原始输出成了 fixture。
 
@@ -127,7 +127,7 @@
 <td width="88" align="center" valign="top"><a href="漏扫_skylos/skylos_漏扫_中文版.md"><img src="漏扫_skylos/assets/icon.svg" width="64"></a></td>
 <td valign="top">
 
-**[`MATCH(` 少一个空格，skylos 跳过了这次安全扫描](漏扫_skylos/skylos_漏扫_中文版.md)**
+**[`MATCH(` 少一个空格，skylos 跳过了 8 条安全规则，其中 5 条 HIGH](漏扫_skylos/skylos_漏扫_中文版.md)**
 
 `MATCH(` 少一个空格，整支 Python 安全扫描就不跑。预筛拿三个带空格的字面量决定要不要进规则，规则自己的正则用 `\s*` 什么都认——同一个 PR 里两处各写一份词表。我把父版、第一版 hint、合并版摆在一起，11 种拼写逐个过一遍，顺带量了第一版在长空格串上的回溯。
 
@@ -223,7 +223,7 @@ pypdf 7.0.0 判断一张图要占多少内存，拿模式名的长度当每个�
 <td width="88" align="center" valign="top"><a href="pylock本地工件_pdm/pdm_pylock本地工件_中文版.md"><img src="pylock本地工件_pdm/assets/icon.svg" width="64"></a></td>
 <td valign="top">
 
-**[pylock 里写了本地文件，PDM 为什么还去网上找](pylock本地工件_pdm/pdm_pylock本地工件_中文版.md)**
+**[pylock 里写了本地 wheel，PDM 2.29.5 还是去查 DNS：离线安装直接失败](pylock本地工件_pdm/pdm_pylock本地工件_中文版.md)**
 
 `pylock.toml` 把位置、文件名、哈希都写全了，修前的 PDM 还是去查 DNS——`path` 在读取函数里根本没人读。补上位置之后又冒出第二层：unearth 只认链接的最后一段，物理名是内容摘要时，包名和版本都推不出来。两版源码各跑一遍，四组输入摆在一起看。
 
@@ -235,7 +235,7 @@ pypdf 7.0.0 判断一张图要占多少内存，拿模式名的长度当每个�
 <td width="88" align="center" valign="top"><a href="空值_benedict/benedict_空值丢键_中文版.md"><img src="空值_benedict/assets/icon.svg" width="64"></a></td>
 <td valign="top">
 
-**[`a=` 和没有 `a`，差的是一个空字符串](空值_benedict/benedict_空值丢键_中文版.md)**
+**[`a=` 读回来变成没有这个键：python-benedict 0.38.0 丢掉了空串参数](空值_benedict/benedict_空值丢键_中文版.md)**
 
 `benedict({"a": ""}).to_query_string()` 写出 `a=`，`from_query_string("a=")` 读回来却是 `{}`。正则那一侧允许 `=` 后面为空，`parse_qs` 那一侧按默认值把空值丢了；修复只给后者加了 `keep_blank_values=True`。八组输入里最意外的是同一个键出现两次：`a=&a=1` 修前得 `{'a': '1'}`，修后得 `{'a': ''}`。
 
@@ -247,7 +247,7 @@ pypdf 7.0.0 判断一张图要占多少内存，拿模式名的长度当每个�
 <td width="88" align="center" valign="top"><a href="依赖关系_skylos/skylos_SPDX多出一条依赖边_中文版.md"><img src="依赖关系_skylos/assets/icon.svg" width="64"></a></td>
 <td valign="top">
 
-**[SPDX 说 app 依赖 child，其实只是「够得着」](依赖关系_skylos/skylos_SPDX多出一条依赖边_中文版.md)**
+**[SPDX 里多出一条根依赖：skylos 5.4.0 把「够得着」当成了「直接声明」](依赖关系_skylos/skylos_SPDX多出一条依赖边_中文版.md)**
 
 Yarn 工作区导出 SPDX 2.3，根包多出一条指向 `child` 的 `DEPENDS_ON`——`child` 只是 `parent` 的可选依赖，工作区从没声明过它。删掉 `_is_direct` 里 `bool(dependency_roots)` 那一项就够了：`roots` 记的是「从哪个 workspace 够得着」，`kind` 记的才是「谁声明的」。
 
@@ -343,7 +343,7 @@ Yarn 工作区导出 SPDX 2.3，根包多出一条指向 `child` 的 `DEPENDS_ON
 <td width="88" align="center" valign="top"><a href="对数定义域_nushell_math_log/nushell_math_log_中文版.md"><img src="对数定义域_nushell_math_log/assets/icon.svg" width="64"></a></td>
 <td valign="top">
 
-**[拦住了 1 和 NaN，却漏掉 ∞](对数定义域_nushell_math_log/nushell_math_log_中文版.md)**
+**[math log 底数取 1 返回 inf：Nushell 0.116.1 放过了 1、∞ 和 NaN](对数定义域_nushell_math_log/nushell_math_log_中文版.md)**
 
 `2 | math log 1` 返回 `inf`，`2 | math log inf` 返回 `0.0`，两条都不报错。我的首稿补上了 1 和 NaN，review 却指出同一个判据还漏着正无穷；输入那一侧的 NaN 漏法相同，只是守卫的方向反了。我把三版提取出来跑完 144 对。
 

@@ -1,15 +1,17 @@
-# `a=` and no `a` differ by one empty string
+# `a=` comes back as no such key: python-benedict 0.38.0 dropped an empty value
 
-One query-string round trip:
+One query-string round trip, with two answers from the same library:
 
 ```python
 from benedict import benedict
 
 benedict({"a": ""}).to_query_string()   # 'a='
-benedict.from_query_string("a=")        # {}   ← before the fix
+benedict.from_query_string("a=")        # {}   ← 0.38.0 and earlier
 ```
 
-The encoding side writes `{"a": ""}` as `a=`; the decoding side reads `a=` as "there is no such key". Same library, two directions, two opinions about an empty value.
+The encoding side writes `{"a": ""}` as `a=`; the decoding side reads `a=` as "there is no such key". Same library, two directions, two opinions about an empty value. An optional form field left blank, a search box cleared but still submitted — they reach the backend one key short.
+
+0.38.0 and earlier behave this way. [python-benedict #604](https://github.com/fabiocaccamo/python-benedict/pull/604) changes one line, and 0.39.0 (2026-09-29) is the first release that carries it. `pip install -U python-benedict` gets it.
 
 It shows up more often mixed into a longer string:
 
@@ -24,7 +26,7 @@ benedict.from_query_string("a=&b=2")    # {'a': '', 'b': '2'}   ← after the fi
 
 In a query string, `a` is a bare key name with no equals sign, and benedict rejects it outright (that is the `missing_equals` case below); `a=` has a key, has the equals sign, and its value is the empty string. An optional form field left blank, a search box cleared but still submitted — what goes out is the second kind. `urlencode({"a": ""})` also emits `a=`, rather than dropping the key.
 
-benedict's encoder is `urlencode`:
+benedict's encoder is [`urlencode`](https://docs.python.org/3/library/urllib.parse.html#urllib.parse.urlencode):
 
 ```python
 data = urlencode(d, **kwargs)
@@ -32,11 +34,11 @@ data = urlencode(d, **kwargs)
 
 The outgoing side has no ambiguity. The whole problem is on the way back.
 
-The standard library hands the choice to the caller. The `parse_qs` docs say it plainly: with `keep_blank_values` true, blank values in a percent-encoded query are kept as empty strings; with it false (the default), blank values are ignored as if the key were not present. Python does not decide which semantics is right — it asks you to pick a side before reading.
+The standard library hands the choice to the caller. The [`parse_qs`](https://docs.python.org/3/library/urllib.parse.html#urllib.parse.parse_qs) docs say it plainly: with `keep_blank_values` true, blank values in a percent-encoded query are kept as empty strings; with it false (the default), blank values are ignored as if the key were not present. Python does not decide which semantics is right — it asks you to pick a side before reading.
 
 ## The validator lets it through, the parser drops it
 
-`QueryStringSerializer.decode` does the work in two steps (`benedict/serializers/query_string.py:59`). The first validates the string piece by piece with a regex:
+`QueryStringSerializer.decode` does the work in two steps ([`benedict/serializers/query_string.py:59`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/benedict/serializers/query_string.py#L59)). The first validates the string piece by piece with a regex:
 
 ```python
 pair_re = re.compile(r"^[^\s=&]+=[^\s&]*$")
@@ -78,16 +80,16 @@ There is another way to line the two up: make `pair_re` reject empty values, sid
 
 ## Eight inputs
 
-```text
-== empty_and_value     before {'b': '2'}            after {'a': '', 'b': '2'}
-== single_empty        before {}                    after {'a': ''}
-== trailing_empty      before {'a': '1'}            after {'a': '1', 'b': ''}
-== roundtrip_empty     before decoded {}            after decoded {'a': ''}
-== roundtrip_mixed     before decoded {'b': '2'}    after decoded {'a': '', 'b': '2'}
-== encoded_space       before {'a': ' ', 'b': ' '}  after {'a': ' ', 'b': ' '}
-== bracket_empty       before {'a': {'c': '2'}}     after {'a': {'b': '', 'c': '2'}}
-== missing_equals      before ValueError            after ValueError
-```
+| Case | Input | Before | After |
+| --- | --- | --- | --- |
+| `empty_and_value` | `a=&b=2` | `{'b': '2'}` | `{'a': '', 'b': '2'}` |
+| `single_empty` | `a=` | `{}` | `{'a': ''}` |
+| `trailing_empty` | `a=1&b=` | `{'a': '1'}` | `{'a': '1', 'b': ''}` |
+| `roundtrip_empty` | `{'a': ''}` encoded then decoded | `{}` | `{'a': ''}` |
+| `roundtrip_mixed` | `{'a': '', 'b': '2'}` round trip | `{'b': '2'}` | `{'a': '', 'b': '2'}` |
+| `encoded_space` | `a=%20&b=+` | `{'a': ' ', 'b': ' '}` | same |
+| `bracket_empty` | `a[b]=&a[c]=2` | `{'a': {'c': '2'}}` | `{'a': {'b': '', 'c': '2'}}` |
+| `missing_equals` | `a&b=2` | `ValueError` | `ValueError` |
 
 `encoded_space` is `a=%20&b=+`; both versions decode to spaces, since `keep_blank_values` does not touch percent-decoding. `missing_equals` is `a&b=2`; both versions raise `ValueError` — the fix did not relax the rule that every key needs an equals sign. `roundtrip_empty` is the most direct acceptance check: `{'a': ''}` encodes to `a=` and decodes back to `{'a': ''}`. `bracket_empty` shows empty values inside brackets are kept too.
 
@@ -118,7 +120,7 @@ On a concrete call, what differs is this line: `d.get("a", "default")`. Before t
 
 Each component is reasonable on its own: the author of `pair_re` wanted to keep empty values, the default of `parse_qs` filters them out; put both in one function and neither is wrong. The break is in the round trip — what the encoder writes, the decoder cannot read back. That kind of error does not announce itself unless a test happens to cover the empty-value cell.
 
-The PR's Related issue field says None: the inconsistency was found by reading code, not reported as a bug. The regression test added is `test_from_query_string_with_empty_values`, placed right after the existing `test_from_query_string_with_trailing_ampersand` — first "a trailing `&` is also valid", then "an empty value is also a value", which lines up nicely. The test asserts three things: the static method reads `{'a': '', 'b': '2'}`; the constructor `benedict("a=&b=2", format="query_string")` does the same; and `to_query_string()` on the result is still `a=&b=2`.
+The PR's Related issue field says None: the inconsistency was found by reading code, not reported as a bug. The regression test added is `test_from_query_string_with_empty_values`, placed right after the existing `test_from_query_string_with_trailing_ampersand` ([`test_io_dict_query_string.py`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/tests/dicts/io/test_io_dict_query_string.py)) — first "a trailing `&` is also valid", then "an empty value is also a value", which lines up nicely. The test asserts three things: the static method reads `{'a': '', 'b': '2'}`; the constructor `benedict("a=&b=2", format="query_string")` does the same; and `to_query_string()` on the result is still `a=&b=2`.
 
 There is also an API that is easy to reach for by mistake: `parse_qsl`. It returns a list of pairs, drops blank values by default too, and takes the same `keep_blank_values` parameter. This change only touched the `parse_qs` call; if someone later swaps the implementation for `parse_qsl`, the parameter has to travel with it, or the same bug comes back in a different spot.
 
@@ -134,8 +136,4 @@ python run.py --test
 
 Running needs benedict's runtime dependencies (`python-slugify`, `typing_extensions`, plus `openpyxl`, `xlrd`, `PyYAML`, `tomli-w`, `ftfy` and friends, which get pulled in when the serializers are imported — see the project README). `--test` asserts: the four empty-value inputs lose their key before the fix and keep it after; `encoded_space` matches in both; `missing_equals` raises in both; nested empty values survive.
 
-## References
-
-- python-benedict PR [#604](https://github.com/fabiocaccamo/python-benedict/pull/604); parent commit [`c36e48c6`](https://github.com/fabiocaccamo/python-benedict/commit/c36e48c6a6b6ef60c6dbf4e0572d23efcb545ab5), merge commit [`5cb4922f`](https://github.com/fabiocaccamo/python-benedict/commit/5cb4922f285baddf9c9ee1612a67a0ef1d370efb).
-- Changed files: [`benedict/serializers/query_string.py`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/benedict/serializers/query_string.py), [`tests/dicts/io/test_io_dict_query_string.py`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/tests/dicts/io/test_io_dict_query_string.py).
-- The standard library: [`urllib.parse.parse_qs`](https://docs.python.org/3/library/urllib.parse.html#urllib.parse.parse_qs), [`urllib.parse.urlencode`](https://docs.python.org/3/library/urllib.parse.html#urllib.parse.urlencode).
+Upstream: `fabiocaccamo/python-benedict`, [#604](https://github.com/fabiocaccamo/python-benedict/pull/604), parent commit [c36e48c6](https://github.com/fabiocaccamo/python-benedict/commit/c36e48c6a6b6ef60c6dbf4e0572d23efcb545ab5), merge commit [5cb4922f](https://github.com/fabiocaccamo/python-benedict/commit/5cb4922f285baddf9c9ee1612a67a0ef1d370efb).

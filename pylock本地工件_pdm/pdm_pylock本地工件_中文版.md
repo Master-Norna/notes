@@ -1,6 +1,16 @@
-# pylock 里写了本地文件，PDM 为什么还去网上找
+# pylock 里写了本地 wheel，PDM 2.29.5 还是去查 DNS：离线安装直接失败
 
-一份 `pylock.toml`，wheel 条目把位置、文件名、哈希都写全了：
+一份 `pylock.toml` 把 wheel 的位置、文件名、哈希都写全了，文件就躺在锁文件旁边，`pdm install` 仍然报：
+
+```text
+RuntimeError: offline: forbidden audit event socket.getaddrinfo
+```
+
+DNS。为一个已经在磁盘上的包去查域名；机器没网时，安装停在这一步。
+
+2.29.5 及更早都这样，[PDM #3975](https://github.com/pdm-project/pdm/pull/3975) 把它修掉，2.29.6（2026-11-05）起带上修复。`pip install -U pdm` 即可。
+
+那份锁文件长这样：
 
 ```toml
 [[packages]]
@@ -15,21 +25,15 @@ path = "local artifacts/0123456789abcdef"
 sha256 = "8d8e46e115ea8ac652c76123c0865e3ff18372aef6f03c22809ceefcea9dec86"
 ```
 
-`local artifacts/0123456789abcdef` 就躺在锁文件旁边。物理名是内容摘要、不是 wheel 名，所以条目里另写了 `name`。把这份锁文件交给修前的 PDM：
+`local artifacts/0123456789abcdef` 就在锁文件旁边。物理名是内容摘要、不是 wheel 名，所以条目里另写了 `name`。
 
-```text
-RuntimeError: offline: forbidden audit event socket.getaddrinfo
-```
-
-DNS。为一个已经在磁盘上的文件去查域名。
-
-[PDM #3975](https://github.com/pdm-project/pdm/pull/3975) 修的是这条路径。补丁分两层：先让读取器看见 `path`，再处理「看见之后，这个文件该叫什么」。第二层是第一层修完才露出来的——PR 描述里留了一句：被放弃的「只改读取器」版本，在新加的 50 个用例里仍有 30 个不过。
+补丁分两层：先让读取器看见 `path`，再处理「看见之后，这个文件该叫什么」。第二层是第一层修完才露出来的——PR 描述里留了一句：被放弃的「只改读取器」版本，在新加的 50 个用例里仍有 30 个不过。
 
 ## `path` 在读取函数里不存在
 
-pylock 规范给每个 wheel/sdist 条目留了三个位置字段：`url` 是下载地址，`path` 是相对锁文件所在目录的本地路径，`name` 是显式文件名。同一条目给出 `path` 和 `url` 时，`path` 优先。PDM 既读这个格式，也能用 `pdm export --format pylock` 写出来。
+[pylock 规范](https://packaging.python.org/en/latest/specifications/pylock-toml/)给每个 wheel/sdist 条目留了三个位置字段：`url` 是下载地址，`path` 是相对锁文件所在目录的本地路径，`name` 是显式文件名。同一条目给出 `path` 和 `url` 时，`path` 优先。PDM 既读这个格式，也能用 `pdm export --format pylock` 写出来。
 
-修前的 `_read_pylock`（`pdm/models/repositories/lock.py:110`）只有两段判断：
+修前的 [`_read_pylock`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/src/pdm/models/repositories/lock.py#L110)（`lock.py:110`）只有两段判断：
 
 ```python
 if "url" in artifact:
@@ -56,7 +60,7 @@ hash_item["url"] = lockfile_root.joinpath(artifact["path"]).as_uri()
 
 目录名里那个空格在 URI 里写作 `%20`；unearth 取名字之前先 `unquote`，`%20` 还原成空格，然后取最后一段。
 
-PDM 允许把锁文件放在子目录，PR 的测试把 `lock_directory` 参数化成了 `[".", "locks"]` 两档，每一档都跑一遍。按项目根去拼，`locks/` 下那份锁文件里的 `local artifacts/...` 会指到错的地方，而且要等打开文件那一刻才暴露。
+PDM 允许把锁文件放在子目录，PR 的[测试](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/tests/models/test_locked_repository.py)把 `lock_directory` 参数化成了 `[".", "locks"]` 两档，每一档都跑一遍。按项目根去拼，`locks/` 下那份锁文件里的 `local artifacts/...` 会指到错的地方，而且要等打开文件那一刻才暴露。
 
 第一组对照正是这一段：
 
@@ -87,7 +91,7 @@ sdist 还有第二道。unearth 按扩展名选解压器（`BZ2_EXTENSIONS` / `T
 
 ## 名字和位置分开
 
-合并版在 `candidates.py:80` 加了个 `Link` 子类：
+合并版在 [`candidates.py:80`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/src/pdm/models/candidates.py#L80) 加了个 `Link` 子类：
 
 ```python
 @dataclasses.dataclass(eq=False, repr=False)
@@ -151,37 +155,15 @@ PR 描述另附了一段 CLI 层面的验证记录（36 个场景、198 个子�
 python run.py --test
 ```
 
-四组输出：
+四组用例的结果：
 
-```text
-== path_only_wheel
-  before: obtain=failed filename=None
-          error=RuntimeError: offline: forbidden audit event socket.getaddrinfo
-  after: obtain=ok filename='first-2.0.2-py2.py3-none-any.whl'
-
-== path_and_url_wheel
-  before: obtain=failed filename=None
-          error=RuntimeError: offline: forbidden audit event socket.getaddrinfo
-  after: obtain=ok filename='first-2.0.2-py2.py3-none-any.whl'
-
-== named_local_wheel
-  before: obtain=failed filename=None
-          error=CandidateNotFound: No candidate is found for `first` that matches the environment or hashes
-  after: obtain=ok filename='first-2.0.2-py2.py3-none-any.whl'
-
-== named_local_sdist
-  before: obtain=failed filename=None
-          error=CandidateNotFound: No candidate is found for `demo` that matches the environment or hashes
-  after: obtain=ok filename='demo-0.0.1.tar.gz'
-
-PASS: 4 cases; before ignores path (and the explicit name), after honours both
-```
+| 用例 | 修前（`dc1f476a`） | 修后（`a4965a8f`） |
+| --- | --- | --- |
+| `path_only_wheel` | `obtain=failed`，`socket.getaddrinfo` | `obtain=ok`，`first-2.0.2-py2.py3-none-any.whl` |
+| `path_and_url_wheel` | `obtain=failed`，`socket.getaddrinfo` | `obtain=ok`，`first-2.0.2-py2.py3-none-any.whl` |
+| `named_local_wheel` | `obtain=failed`，`CandidateNotFound` | `obtain=ok`，`first-2.0.2-py2.py3-none-any.whl` |
+| `named_local_sdist` | `obtain=failed`，`CandidateNotFound` | `obtain=ok`，`demo-0.0.1.tar.gz` |
 
 `sdist` 的 before 停在候选匹配、没走到解压，正说明名字问题发生在更早一层：物理 basename 认不出是 sdist，后面的解压器选择根本没机会执行。
 
-## 参考
-
-- PDM PR [#3975](https://github.com/pdm-project/pdm/pull/3975)；父提交 [`dc1f476a`](https://github.com/pdm-project/pdm/commit/dc1f476a53043ec36c83df104a73a6e86a4d4e64)、合并提交 [`a4965a8f`](https://github.com/pdm-project/pdm/commit/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e)。
-- 修改文件：[`lock.py`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/src/pdm/models/repositories/lock.py)、[`candidates.py`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/src/pdm/models/candidates.py)、[`test_locked_repository.py`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/tests/models/test_locked_repository.py)。
-- pylock 规范：[packaging.python.org — pylock.toml](https://packaging.python.org/en/latest/specifications/pylock-toml/)（`path`、`name`、`hashes` 字段）。
-- unearth 的本地文件与文件名处理：`unearth.Link.filename`、`finder.download_and_unpack`，固定版本 `0.19.0`。
+上游：`pdm-project/pdm`，[#3975](https://github.com/pdm-project/pdm/pull/3975)，父提交 [dc1f476a](https://github.com/pdm-project/pdm/commit/dc1f476a53043ec36c83df104a73a6e86a4d4e64)，合并提交 [a4965a8f](https://github.com/pdm-project/pdm/commit/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e)。

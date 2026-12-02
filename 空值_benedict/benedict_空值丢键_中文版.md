@@ -1,15 +1,17 @@
-# `a=` 和没有 `a`，差的是一个空字符串
+# `a=` 读回来变成没有这个键：python-benedict 0.38.0 丢掉了空串参数
 
-一次查询串往返：
+一次查询串往返，同一个库两个方向说法不同：
 
 ```python
 from benedict import benedict
 
 benedict({"a": ""}).to_query_string()   # 'a='
-benedict.from_query_string("a=")        # {}   ← 修前
+benedict.from_query_string("a=")        # {}   ← 0.38.0 及更早
 ```
 
-编码那一侧把 `{"a": ""}` 写成 `a=`，解码那一侧把 `a=` 读成「没有这个键」。同一个库，两个方向对空值的看法不一致。
+编码那一侧把 `{"a": ""}` 写成 `a=`，解码那一侧把 `a=` 读成「没有这个键」。表单里留空的可选字段、清空后仍要提交的搜索框，走到后端就少了一个键。
+
+0.38.0 及更早都这样，[python-benedict #604](https://github.com/fabiocaccamo/python-benedict/pull/604) 改一行修掉，0.39.0（2026-09-29）起带上修复。`pip install -U python-benedict` 即可。
 
 混在一串参数里更常见：
 
@@ -24,7 +26,7 @@ benedict.from_query_string("a=&b=2")    # {'a': '', 'b': '2'}   ← 修后
 
 查询串里，`a` 只有一个键名、没有等号，benedict 当场判它非法（后面 `missing_equals` 那组就是它）；`a=` 有键、有等号，值是空字符串。表单里留空的可选字段、清空后仍要提交的搜索框，发出去都是后面这种。`urlencode({"a": ""})` 也输出 `a=`，而不是把键省掉。
 
-benedict 的编码用的就是 `urlencode`：
+benedict 的编码用的就是 [`urlencode`](https://docs.python.org/3/library/urllib.parse.html#urllib.parse.urlencode)：
 
 ```python
 data = urlencode(d, **kwargs)
@@ -32,11 +34,11 @@ data = urlencode(d, **kwargs)
 
 出去的一侧没有歧义。问题全在回来的路上。
 
-标准库把选择权交给调用方。`parse_qs` 的文档写明：`keep_blank_values` 为真时，百分号编码查询里的空值保留成空字符串；为假（默认）时，空值被忽略，当作没有包含这个键。也就是说 Python 不替谁决定哪种语义更对，只要求读之前先站一边。
+标准库把选择权交给调用方。[`parse_qs`](https://docs.python.org/3/library/urllib.parse.html#urllib.parse.parse_qs) 的文档写明：`keep_blank_values` 为真时，百分号编码查询里的空值保留成空字符串；为假（默认）时，空值被忽略，当作没有包含这个键。也就是说 Python 不替谁决定哪种语义更对，只要求读之前先站一边。
 
 ## 校验放行，解析丢弃
 
-`QueryStringSerializer.decode` 分两步（`benedict/serializers/query_string.py:59`）。第一步用正则逐段校验：
+`QueryStringSerializer.decode` 分两步（[`benedict/serializers/query_string.py:59`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/benedict/serializers/query_string.py#L59)）。第一步用正则逐段校验：
 
 ```python
 pair_re = re.compile(r"^[^\s=&]+=[^\s&]*$")
@@ -78,16 +80,18 @@ else:
 
 ## 八组输入
 
-```text
-== empty_and_value     before {'b': '2'}            after {'a': '', 'b': '2'}
-== single_empty        before {}                    after {'a': ''}
-== trailing_empty      before {'a': '1'}            after {'a': '1', 'b': ''}
-== roundtrip_empty     before decoded {}            after decoded {'a': ''}
-== roundtrip_mixed     before decoded {'b': '2'}    after decoded {'a': '', 'b': '2'}
-== encoded_space       before {'a': ' ', 'b': ' '}  after {'a': ' ', 'b': ' '}
-== bracket_empty       before {'a': {'c': '2'}}     after {'a': {'b': '', 'c': '2'}}
-== missing_equals      before ValueError            after ValueError
-```
+八组用例，两版逐键比对：
+
+| 用例 | 输入 | 修前 | 修后 |
+| --- | --- | --- | --- |
+| `empty_and_value` | `a=&b=2` | `{'b': '2'}` | `{'a': '', 'b': '2'}` |
+| `single_empty` | `a=` | `{}` | `{'a': ''}` |
+| `trailing_empty` | `a=1&b=` | `{'a': '1'}` | `{'a': '1', 'b': ''}` |
+| `roundtrip_empty` | `{'a': ''}` 编码再解码 | `{}` | `{'a': ''}` |
+| `roundtrip_mixed` | `{'a': '', 'b': '2'}` 往返 | `{'b': '2'}` | `{'a': '', 'b': '2'}` |
+| `encoded_space` | `a=%20&b=+` | `{'a': ' ', 'b': ' '}` | 同左 |
+| `bracket_empty` | `a[b]=&a[c]=2` | `{'a': {'c': '2'}}` | `{'a': {'b': '', 'c': '2'}}` |
+| `missing_equals` | `a&b=2` | `ValueError` | `ValueError` |
 
 `encoded_space` 是 `a=%20&b=+`，两版都解成空格，`keep_blank_values` 不碰百分号解码。`missing_equals` 是 `a&b=2`，两版都抛 `ValueError`——修复没有放宽「每个键必须有等号」这条规则。`roundtrip_empty` 是最直接的验收：`{'a': ''}` 编码成 `a=`，解回来仍是 `{'a': ''}`。`bracket_empty` 说明嵌套里的空值也留住了。
 
@@ -118,7 +122,7 @@ benedict("a=&b=2", format="query_string")     # 构造函数
 
 两个组件各自都合理：`pair_re` 的作者想留空值，`parse_qs` 的默认值想滤空值；放进同一个函数，谁也没错。断口在往返上——编码器写出去的东西，解码器读不回来。这种错不会自己冒出来，除非测试正好覆盖「空值」这一格。
 
-PR 的 Related issue 一栏写的是 None：这处不一致是读代码时发现的，不是谁报了 bug。补上的回归测试叫 `test_from_query_string_with_empty_values`，就放在原有的 `test_from_query_string_with_trailing_ampersand` 后面——先说「尾部多一个 `&` 也合法」，再说「空值也是值」，顺序上正好接住。测试断言三件事：静态方法读出来是 `{'a': '', 'b': '2'}`；构造函数 `benedict("a=&b=2", format="query_string")` 同样；再 `to_query_string()` 回去，仍是 `a=&b=2`。
+PR 的 Related issue 一栏写的是 None：这处不一致是读代码时发现的，不是谁报了 bug。补上的回归测试叫 `test_from_query_string_with_empty_values`，就放在原有的 `test_from_query_string_with_trailing_ampersand` 后面（[`test_io_dict_query_string.py`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/tests/dicts/io/test_io_dict_query_string.py)）——先说「尾部多一个 `&` 也合法」，再说「空值也是值」，顺序上正好接住。测试断言三件事：静态方法读出来是 `{'a': '', 'b': '2'}`；构造函数 `benedict("a=&b=2", format="query_string")` 同样；再 `to_query_string()` 回去，仍是 `a=&b=2`。
 
 还有个容易找错的 API：`parse_qsl`。它返回键值对列表，默认同样丢空值，参数也叫 `keep_blank_values`。这次只改了 `parse_qs` 的调用；将来若有人把实现换成 `parse_qsl`，参数得跟着带过去，否则同样的毛病换个位置回来。
 
@@ -134,8 +138,4 @@ python run.py --test
 
 运行前需要 benedict 的运行时依赖（`python-slugify`、`typing_extensions`，以及导入序列化器时用到的 `openpyxl`、`xlrd`、`PyYAML`、`tomli-w`、`ftfy` 等，见工程 README）。`--test` 断言的是：修前的四组空值输入丢键、修后保留；`encoded_space` 两版一致；`missing_equals` 两版都报错；嵌套空值保留。
 
-## 参考
-
-- python-benedict PR [#604](https://github.com/fabiocaccamo/python-benedict/pull/604)；父提交 [`c36e48c6`](https://github.com/fabiocaccamo/python-benedict/commit/c36e48c6a6b6ef60c6dbf4e0572d23efcb545ab5)、合并提交 [`5cb4922f`](https://github.com/fabiocaccamo/python-benedict/commit/5cb4922f285baddf9c9ee1612a67a0ef1d370efb)。
-- 修改文件：[`benedict/serializers/query_string.py`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/benedict/serializers/query_string.py)、[`tests/dicts/io/test_io_dict_query_string.py`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/tests/dicts/io/test_io_dict_query_string.py)。
-- 标准库：[`urllib.parse.parse_qs`](https://docs.python.org/3/library/urllib.parse.html#urllib.parse.parse_qs)、[`urllib.parse.urlencode`](https://docs.python.org/3/library/urllib.parse.html#urllib.parse.urlencode)。
+上游：`fabiocaccamo/python-benedict`，[#604](https://github.com/fabiocaccamo/python-benedict/pull/604)，父提交 [c36e48c6](https://github.com/fabiocaccamo/python-benedict/commit/c36e48c6a6b6ef60c6dbf4e0572d23efcb545ab5)，合并提交 [5cb4922f](https://github.com/fabiocaccamo/python-benedict/commit/5cb4922f285baddf9c9ee1612a67a0ef1d370efb)。

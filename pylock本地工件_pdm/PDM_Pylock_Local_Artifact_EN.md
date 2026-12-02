@@ -1,6 +1,16 @@
-# The pylock names a local file, so why does PDM still go to the network
+# The pylock names a local wheel, and PDM 2.29.5 still goes to DNS: offline installs fail
 
-A `pylock.toml` that spells out the location, the file name and the hash:
+A `pylock.toml` that spells out the location, the file name and the hash of a wheel that already sits next to it, and `pdm install` still reports:
+
+```text
+RuntimeError: offline: forbidden audit event socket.getaddrinfo
+```
+
+DNS. Looking up a domain name for a package that is already on disk; on a machine with no network, the install stops there.
+
+2.29.5 and earlier behave this way. [PDM #3975](https://github.com/pdm-project/pdm/pull/3975) fixes it, and 2.29.6 (2026-11-05) is the first release that carries the fix. `pip install -U pdm` gets it.
+
+The lockfile looks like this:
 
 ```toml
 [[packages]]
@@ -15,21 +25,15 @@ path = "local artifacts/0123456789abcdef"
 sha256 = "8d8e46e115ea8ac652c76123c0865e3ff18372aef6f03c22809ceefcea9dec86"
 ```
 
-`local artifacts/0123456789abcdef` sits right next to the lockfile. The physical name is a content digest rather than a wheel name, which is why the entry carries `name` as well. Hand that lockfile to PDM before the fix:
+`local artifacts/0123456789abcdef` sits right next to the lockfile. The physical name is a content digest rather than a wheel name, which is why the entry carries `name` as well.
 
-```text
-RuntimeError: offline: forbidden audit event socket.getaddrinfo
-```
-
-DNS. For a file that is already on disk.
-
-[PDM #3975](https://github.com/pdm-project/pdm/pull/3975) fixes this path. The patch has two layers: first the reader has to see `path`, then comes the question of what the file should be called once it is seen. The second layer only shows up after the first is done — the PR description keeps one line about it: a dropped attempt that changed the reader alone still failed 30 of the 50 new test cases.
+The patch has two layers: first the reader has to see `path`, then comes the question of what the file should be called once it is seen. The second layer only shows up after the first is done — the PR description keeps one line about it: a dropped attempt that changed the reader alone still failed 30 of the 50 new test cases.
 
 ## `path` does not exist in the reader
 
-The pylock spec gives every wheel/sdist entry three location fields: `url` is the download address, `path` is a local path relative to the directory that holds the lockfile, and `name` is an explicit file name. When an entry carries both `path` and `url`, `path` wins. PDM both reads this format and writes it with `pdm export --format pylock`.
+The [pylock spec](https://packaging.python.org/en/latest/specifications/pylock-toml/) gives every wheel/sdist entry three location fields: `url` is the download address, `path` is a local path relative to the directory that holds the lockfile, and `name` is an explicit file name. When an entry carries both `path` and `url`, `path` wins. PDM both reads this format and writes it with `pdm export --format pylock`.
 
-Before the fix, `_read_pylock` (`pdm/models/repositories/lock.py:110`) had two branches:
+Before the fix, [`_read_pylock`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/src/pdm/models/repositories/lock.py#L110) (`lock.py:110`) had two branches:
 
 ```python
 if "url" in artifact:
@@ -56,7 +60,7 @@ hash_item["url"] = lockfile_root.joinpath(artifact["path"]).as_uri()
 
 The space in the directory name is written `%20` in the URI; before taking a name, unearth runs `unquote`, which turns `%20` back into a space, and then takes the last segment.
 
-PDM allows the lockfile in a subdirectory, so the PR's test parameterises `lock_directory` over `[".", "locks"]` and runs both. Build the location from the project root instead and `local artifacts/...` inside the `locks/` copy points somewhere wrong — and only shows up at the moment the file is opened.
+PDM allows the lockfile in a subdirectory, so the PR's [test](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/tests/models/test_locked_repository.py) parameterises `lock_directory` over `[".", "locks"]` and runs both. Build the location from the project root instead and `local artifacts/...` inside the `locks/` copy points somewhere wrong — and only shows up at the moment the file is opened.
 
 The first comparison covers exactly this stretch:
 
@@ -87,7 +91,7 @@ sdists have a second gate. unearth picks an unpacker by extension (`BZ2_EXTENSIO
 
 ## Separating the name from the location
 
-The merged version adds a `Link` subclass in `candidates.py:80`:
+The merged version adds a `Link` subclass in [`candidates.py:80`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/src/pdm/models/candidates.py#L80):
 
 ```python
 @dataclasses.dataclass(eq=False, repr=False)
@@ -153,35 +157,13 @@ python run.py --test
 
 The four cases:
 
-```text
-== path_only_wheel
-  before: obtain=failed filename=None
-          error=RuntimeError: offline: forbidden audit event socket.getaddrinfo
-  after: obtain=ok filename='first-2.0.2-py2.py3-none-any.whl'
-
-== path_and_url_wheel
-  before: obtain=failed filename=None
-          error=RuntimeError: offline: forbidden audit event socket.getaddrinfo
-  after: obtain=ok filename='first-2.0.2-py2.py3-none-any.whl'
-
-== named_local_wheel
-  before: obtain=failed filename=None
-          error=CandidateNotFound: No candidate is found for `first` that matches the environment or hashes
-  after: obtain=ok filename='first-2.0.2-py2.py3-none-any.whl'
-
-== named_local_sdist
-  before: obtain=failed filename=None
-          error=CandidateNotFound: No candidate is found for `demo` that matches the environment or hashes
-  after: obtain=ok filename='demo-0.0.1.tar.gz'
-
-PASS: 4 cases; before ignores path (and the explicit name), after honours both
-```
+| Case | Before (`dc1f476a`) | After (`a4965a8f`) |
+| --- | --- | --- |
+| `path_only_wheel` | `obtain=failed`, `socket.getaddrinfo` | `obtain=ok`, `first-2.0.2-py2.py3-none-any.whl` |
+| `path_and_url_wheel` | `obtain=failed`, `socket.getaddrinfo` | `obtain=ok`, `first-2.0.2-py2.py3-none-any.whl` |
+| `named_local_wheel` | `obtain=failed`, `CandidateNotFound` | `obtain=ok`, `first-2.0.2-py2.py3-none-any.whl` |
+| `named_local_sdist` | `obtain=failed`, `CandidateNotFound` | `obtain=ok`, `demo-0.0.1.tar.gz` |
 
 The sdist `before` stops at candidate matching and never reaches unpacking, which is exactly what shows the name problem is one layer earlier: the physical basename is not recognised as an sdist, so the unpacker choice never gets a chance to run.
 
-## References
-
-- PDM PR [#3975](https://github.com/pdm-project/pdm/pull/3975); parent commit [`dc1f476a`](https://github.com/pdm-project/pdm/commit/dc1f476a53043ec36c83df104a73a6e86a4d4e64), merge commit [`a4965a8f`](https://github.com/pdm-project/pdm/commit/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e).
-- Changed files: [`lock.py`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/src/pdm/models/repositories/lock.py), [`candidates.py`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/src/pdm/models/candidates.py), [`test_locked_repository.py`](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/tests/models/test_locked_repository.py).
-- The pylock spec: [packaging.python.org — pylock.toml](https://packaging.python.org/en/latest/specifications/pylock-toml/) (the `path`, `name` and `hashes` fields).
-- unearth's local-file and filename handling: `unearth.Link.filename`, `finder.download_and_unpack`, pinned at `0.19.0`.
+Upstream: `pdm-project/pdm`, [#3975](https://github.com/pdm-project/pdm/pull/3975), parent commit [dc1f476a](https://github.com/pdm-project/pdm/commit/dc1f476a53043ec36c83df104a73a6e86a4d4e64), merge commit [a4965a8f](https://github.com/pdm-project/pdm/commit/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e).

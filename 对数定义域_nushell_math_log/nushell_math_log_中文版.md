@@ -1,4 +1,6 @@
-# 拦住了 1 和 NaN，却漏掉 ∞
+# math log 底数取 1 返回 inf：Nushell 0.116.1 放过了 1、∞ 和 NaN
+
+Nushell 0.116.1 上，`math log` 对三种落在定义域外的输入都给出了答案，没有一次报错：
 
 ```nushell
 > 2 | math log 1
@@ -9,7 +11,9 @@ NaN
 0.0
 ```
 
-这是 Nu 0.116.1 上的三条真实命令，没有一条报错。同一个命令对 `2 | math log 0` 是会拒绝的，错误信息里写着 `Base has to be greater 0`。所以「底数不合法」这件事，它管；它只是不认为 1 和 ∞ 不合法。
+同一个命令对 `2 | math log 0` 是会拒绝的，错误信息里写着 `Base has to be greater 0`。所以「底数不合法」这件事，它管；它只是不认为 1 和 ∞ 不合法。
+
+0.116.1 及更早都这样，[#19127](https://github.com/nushell/nushell/pull/19127) 于 2026-10-10 合并，修复随 0.117.0（2026-11-10）发行。`cargo install nu --locked` 装到的就是带修复的版本。
 
 `math log` 算的是 `f64::log`。按定义 `log_b(x) = ln x / ln b`：底数为 1 时 `ln 1 = 0`，分母为零，结果只能是 ±∞ 或 `0 / 0` 的 NaN；底数为 ∞ 时 `ln ∞ = ∞`，任何有限输入除以它都得 0。这些答案都能打印出来，看起来都像数。
 
@@ -161,9 +165,9 @@ if val > 0.0 {
 
 同一套判定，拿去和官方 0.116.1 二进制对了一遍：十条命令的输出与提取出来的父提交版逐条相同，包括 `2 | math log 1` 的 `inf` 和 `2 | math log inf` 的 `0.0`。
 
-范围要说清楚：这是三个版本的函数提取运行，不是 Nushell 构建，没有解析器、管道和 const 求值；`run_const` 调用的是同一个 `require_*`，但没在 demo 里跑。浮点部分只在本机 Windows 上跑过，别的平台的 libm 没有测。至于这个修复进了哪个发行版——合并是 2026-10-10，0.116.1 是 2026-10-04 发的，查的时候（2026-10-31）仓库里最新的标签还是 0.116.1。
+这套对照跑的是从三份固定 `log.rs` 里提取出来的函数，不是 Nushell 构建：没有解析器、管道和 const 求值，`run_const` 调用同一个 `require_*`，没在 demo 里跑。浮点结果来自本机 Windows 的 libm。修复合并于 2026-10-10，0.117.0（2026-11-10）是第一个带上它的发行版。
 
-顺带一提，这次合并的父提交正好是同一仓库里 bytes remove 那次修复的合并提交，两次合并相隔 46 秒。
+这次合并的父提交，正好是同一仓库里 bytes remove 那次修复的合并提交，两次合并相隔 46 秒。
 
 ## 两种漏法
 
@@ -173,4 +177,4 @@ if val > 0.0 {
 
 [离线复现工程](math_log_demo/)保存父提交、首稿和合并三版的固定 `log.rs`，构建时自动提取 `require_*` 与 `operate`，附上游 MIT 许可证、来源 SHA 与哈希；运行方法、数字和适用范围见[工程 README](math_log_demo/README.md)。它直接编译提取出的函数，不需要完整 Nushell，也不需要联网。
 
-本文依据的最终实现已随 [#19127 合并](https://github.com/nushell/nushell/commit/73f0a8983aa2f99b1e9e9383c983caf9244fadce)。
+上游：`nushell/nushell`，[#19127](https://github.com/nushell/nushell/pull/19127)，父提交 [65a22bfa](https://github.com/nushell/nushell/commit/65a22bfa4512e061ef7142914d032e2ad4a5d2ae)，合并提交 [73f0a898](https://github.com/nushell/nushell/commit/73f0a8983aa2f99b1e9e9383c983caf9244fadce)。

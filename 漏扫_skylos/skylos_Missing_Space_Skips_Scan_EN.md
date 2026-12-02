@@ -1,17 +1,15 @@
-# `MATCH(` one space short, and skylos skips the security scan
+# `MATCH(` one space short, and skylos skipped 8 security rules, 5 of them HIGH
+
+`name` goes straight into the Cypher quotes. One single quote in the input and the shape of the query changes. skylos has a rule for this, `SKY-D211`, MEDIUM, and its message opens with "a value is interpolated inside a quoted string of the Cypher text, so a quote or backslash in it changes the query". On the code below, it does not fire:
 
 ```python
 def find(graph, name):
     return graph.query(f"MATCH(p:Person {{name: '{name}'}}) RETURN p")
 ```
 
-`name` goes straight into the Cypher quotes. One single quote in the input and the shape of the query changes. skylos has a rule for this, `SKY-D211`, MEDIUM, and its message opens with "a value is interpolated inside a quoted string of the Cypher text, so a quote or backslash in it changes the query".
+Change `MATCH(` to `MATCH (` and the same rule fires. The difference is one space. What stands in between is the sixteen-word prefilter tuple in `danger.py`: it only knows `"match ("` with a space, nothing matches, and the whole file never reaches `scan_python_security_gaps()` — skipped together with the 8 rules on that branch, 5 of them HIGH.
 
-On 2026-11-13 06:37 UTC, [#1227](https://github.com/duriantaco/skylos/pull/1227) merged it into `main`. On the code above, it does not fire.
-
-Change `MATCH(` to `MATCH (` and the same rule fires. The difference is one space.
-
-Eight hours later, [#1228](https://github.com/duriantaco/skylos/pull/1228) arrived to add that space.
+On 2026-11-13 06:37 UTC, [#1227](https://github.com/duriantaco/skylos/pull/1227) merged D211 into `main`; eight hours later, [#1228](https://github.com/duriantaco/skylos/pull/1228) arrived to add that space. Both are in 5.7.0 (2026-11-19); 5.6.0 and earlier have no D211. `pip install -U skylos` gets a version where the prefilter and the rule agree.
 
 ## The word list at the door
 
@@ -144,10 +142,11 @@ Those numbers are the output of `python -B run.py --measure <skylos source tree>
 ## Which versions carry it
 
 - 5.6.0 (released 2026-11-11) and everything before it: `python_security_gaps.py` has no `SKY-D211`, and the prefilter has none of the three Cypher literals. The snippet at the top is silent on 5.6.0 because the rule has not arrived yet, not because the prefilter stopped it.
-- #1227 and #1228 both landed on 2026-11-13, less than eight hours apart; the latest on PyPI is still 5.6.0, so this window did not go out with any release. The next one will carry both, and the prefilter and the rule will agree.
+- #1227 and #1228 both landed on 2026-11-13, less than eight hours apart. 5.7.0 (2026-11-19) is the first release carrying both, and from it on the prefilter and the rule agree; the latest now is 5.9.0 (2026-12-01).
+- The window carrying #1227 alone exists on `main` from 11-13 06:37 until #1228 merged, and never entered a release — 5.6.0 predates it, 5.7.0 already carries the fix.
 - What the window skipped is the eight rule IDs of `scan_python_security_gaps()`, five of them HIGH. The scan does not fail, the exit code is unchanged; that one branch simply produces nothing.
 
-To tell whether a tree is in this window, look at the prefilter tuple in `skylos/rules/danger/danger.py`: `"match ("` alongside the thirteen general words and no `mentions_graph_query` is the shape between #1227 and #1228. The 5.6.0 tuple has no `"match ("`.
+To tell whether a tree is in this window, look at the prefilter tuple in `skylos/rules/danger/danger.py`: `"match ("` alongside the thirteen general words and no `mentions_graph_query` is the shape between #1227 and #1228. The 5.6.0 tuple has no `"match ("`, and from 5.7.0 on it is `mentions_graph_query`.
 
 The reproduction is in the repository under `漏扫_skylos/prefilter_demo/`: `python -B run.py --test` prints the tables above and the timings of both hints, standard library only; `--measure <dir>` counts how many files in any Python source tree each of the three patterns hits.
 

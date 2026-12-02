@@ -1,17 +1,15 @@
-# `MATCH(` 少一个空格，skylos 跳过了这次安全扫描
+# `MATCH(` 少一个空格，skylos 跳过了 8 条安全规则，其中 5 条 HIGH
+
+`name` 直接拼进 Cypher 的引号里，输入里带一个单引号，查询结构就变了。skylos 为这种写法准备了规则 `SKY-D211`，MEDIUM，消息开头是「a value is interpolated inside a quoted string of the Cypher text, so a quote or backslash in it changes the query」。可对下面这段代码，它不报：
 
 ```python
 def find(graph, name):
     return graph.query(f"MATCH(p:Person {{name: '{name}'}}) RETURN p")
 ```
 
-`name` 直接拼进 Cypher 的引号里。输入里带一个单引号，查询结构就变了。skylos 为这种写法准备了规则 `SKY-D211`，MEDIUM，消息开头是「a value is interpolated inside a quoted string of the Cypher text, so a quote or backslash in it changes the query」。
+把 `MATCH(` 改成 `MATCH (`，同一条规则就报了，差别只有一个空格。挡在中间的是 `danger.py` 里那张 16 个词的预筛表：它只认带空格的 `"match ("`，没命中，整份文件就不进 `scan_python_security_gaps()`——和 D211 坐同一条船的 8 条规则一起被跳过，其中 5 条 HIGH。
 
-2026-11-13 06:37 UTC，[#1227](https://github.com/duriantaco/skylos/pull/1227) 把它合进 `main`。对上面这段代码，它不报。
-
-把 `MATCH(` 改成 `MATCH (`，同一条规则就报了。差别只有一个空格。
-
-八小时后，[#1228](https://github.com/duriantaco/skylos/pull/1228) 来补这个空格。
+2026-11-13 06:37 UTC，[#1227](https://github.com/duriantaco/skylos/pull/1227) 把 D211 合进 `main`；八小时后，[#1228](https://github.com/duriantaco/skylos/pull/1228) 来补这个空格。两者都在 5.7.0（2026-11-19）里，5.6.0 及更早没有 D211。`pip install -U skylos` 装到的是预筛与规则一致的版本。
 
 ## 门口那张词表
 
@@ -142,10 +140,11 @@ def mentions_graph_query(source: str) -> bool:
 ## 哪些版本带着它
 
 - 5.6.0（2026-11-11 发布）及更早：`python_security_gaps.py` 里没有 `SKY-D211`，预筛里也没有那三个 Cypher 字面量。开头那段代码在 5.6.0 上不报，不是被预筛挡住，是规则还没进来。
-- #1227 与 #1228 同在 2026-11-13 进 `main`，相隔不到八小时；PyPI 上最新仍是 5.6.0，所以这个窗口没有随任何发行版出去。下一次发行会同时带上两者，预筛和规则一致。
+- #1227 与 #1228 同在 2026-11-13 进 `main`，相隔不到八小时。5.7.0（2026-11-19）是第一个同时带上两者的发行版，从它起预筛和规则一致；现在最新是 5.9.0（2026-12-01）。
+- 只有 #1227 的那段窗口只存在于 `main` 上，从 11-13 06:37 到 #1228 合并，没有进过任何发行版——5.6.0 早于它，5.7.0 已经带上修复。
 - 窗口里被跳过的是 `scan_python_security_gaps()` 的 8 个规则 ID，其中 5 条 HIGH。扫描不会因此报错，退出码照常，只是这一支没有输出。
 
-要判断一棵树是不是这个窗口，看 `skylos/rules/danger/danger.py` 的预筛元组：同时有 `"match ("` 和 13 个通用词、又没有 `mentions_graph_query`，就是 #1227 到 #1228 之间的形状。5.6.0 的元组里没有 `"match ("`。
+要判断一棵树是不是这个窗口，看 `skylos/rules/danger/danger.py` 的预筛元组：同时有 `"match ("` 和 13 个通用词、又没有 `mentions_graph_query`，就是 #1227 到 #1228 之间的形状。5.6.0 的元组里没有 `"match ("`，5.7.0 起换成了 `mentions_graph_query`。
 
 复现工程在仓库 `漏扫_skylos/prefilter_demo/`：`python -B run.py --test` 打出上面的对照表和两种 hint 的耗时，只用标准库；`--measure <dir>` 在任意 Python 源码树上数三种匹配各命中多少文件。
 
