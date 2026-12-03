@@ -1,6 +1,6 @@
 # `a=` comes back as no such key: python-benedict 0.38.0 dropped an empty value
 
-One query-string round trip, with two answers from the same library:
+python-benedict is a dict subclass with key paths, and `from_query_string` reads a query string back into a dict. In 0.38.0 and earlier the dict comes back without that empty key — one query-string round trip, and the same library says two different things about it:
 
 ```python
 from benedict import benedict
@@ -11,7 +11,7 @@ benedict.from_query_string("a=")        # {}   ← 0.38.0 and earlier
 
 The encoding side writes `{"a": ""}` as `a=`; the decoding side reads `a=` as "there is no such key". Same library, two directions, two opinions about an empty value. An optional form field left blank, a search box cleared but still submitted — they reach the backend one key short.
 
-0.38.0 and earlier behave this way. [python-benedict #604](https://github.com/fabiocaccamo/python-benedict/pull/604) changes one line, and 0.39.0 (2026-09-29) is the first release that carries it. `pip install -U python-benedict` gets it.
+Flat key/value pairs have behaved this way since 0.37.0. [python-benedict #604](https://github.com/fabiocaccamo/python-benedict/pull/604) changes one line, 0.39.0 (2026-09-29) is the first release that carries the fix, and 0.40.1 (2026-10-20) is the latest. `pip install -U python-benedict` gets it.
 
 It shows up more often mixed into a longer string:
 
@@ -99,6 +99,24 @@ Array syntax is outside this change. `a[]=` is `{}` before and `{'a': ['']}` aft
 
 `--test` asserts case by case, against these same JSON values. The `missing_equals` case only asserts that both versions fail (`ok` is false); the message, `Invalid query string: a&b=2` in both, was checked by eye and is not part of the assertion.
 
+## Four releases, one set of queries
+
+The 0.37.0, 0.38.0, 0.39.0 and 0.40.1 wheels from PyPI each get their own directory, `sys.path` points at exactly one at a time, and the same inputs go through all four:
+
+| Input | 0.37.0 | 0.38.0 | 0.39.0 | 0.40.1 |
+| --- | --- | --- | --- | --- |
+| `a=&b=2` | `{'b': '2'}` | `{'b': '2'}` | `{'a': '', 'b': '2'}` | `{'a': '', 'b': '2'}` |
+| `a=` | `{}` | `{}` | `{'a': ''}` | `{'a': ''}` |
+| `a=1&b=` | `{'a': '1'}` | `{'a': '1'}` | `{'a': '1', 'b': ''}` | `{'a': '1', 'b': ''}` |
+| `a[b]=&a[c]=2` | `ValueError` | `{'a': {'c': '2'}}` | `{'a': {'b': '', 'c': '2'}}` | `{'a': {'b': '', 'c': '2'}}` |
+| `benedict({'a': ''}).to_query_string()` | `'a='` | `'a='` | `'a='` | `'a='` |
+
+Release dates: 0.37.0 on 2026-05-09, 0.38.0 on 2026-07-07, 0.39.0 on 2026-09-29, 0.40.1 on 2026-10-20. Flat keys have lost their empty values since 0.37.0 — that did not arrive with 0.38.0. 0.37.0 raises `ValueError: Invalid query string` outright for `a[b]=&a[c]=2`; empty values inside bracketed keys were let through by the regex in 0.38.0 and kept in 0.39.0. All four versions encode to `a=`; the problem was only ever on the way back.
+
+What the same query leaves behind in each wheel's `benedict/serializers/query_string.py` needs no guessing: `keep_blank_values` appears 0, 0, 2, 2 times (a comment and a call from 0.39.0 on), `parse_qs(` once in each, and the file runs 1,265 bytes (0.37.0), 2,993 (0.38.0), 3,175 (0.39.0 and 0.40.1).
+
+To get the wheels: `pip download --no-deps --only-binary :all: python-benedict==<version>`, unpack each, and run it in its own subprocess with `sys.path.insert(0, directory)`.
+
 ## The blast radius is one path
 
 benedict has two entry points for reading a query string:
@@ -108,7 +126,7 @@ benedict.from_query_string("a=&b=2")          # the static method
 benedict("a=&b=2", format="query_string")     # the constructor
 ```
 
-The second one delegates to the first (`from_query_string` in `io_dict.py` is `cls(s, format="query_string")`), so one fix covers both. The JSON, YAML, TOML and XML serializers do not go through this code, and empty strings never had a "treated as missing" rule in them anyway.
+The second one delegates to the first (`from_query_string` in `io_dict.py` is `cls(s, format="query_string")`), so one fix covers both. The JSON, YAML, TOML and XML serializers do not go through this code, and empty strings never had a "treated as missing" rule in them anyway. The standard library's `parse_qs` default is unchanged, and Django's `request.GET` and Flask's `request.args` have parsers of their own — what changed is the call sites that read a query string through benedict.
 
 Code that relied on the old behaviour will see extra keys. Before the fix, empty-value semantics meant preprocessing by hand — swap `a=` for a placeholder, read, swap back, or skip benedict and call `parse_qs(s, keep_blank_values=True)` directly. After the fix that detour is unnecessary, at the cost of `a=&b=2` going from `{'b': '2'}` to `{'a': '', 'b': '2'}`. A deliberate behaviour change.
 

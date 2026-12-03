@@ -237,7 +237,7 @@ pypdf 7.0.0 判断一张图要占多少内存，拿模式名的长度当每个�
 
 **[`a=` 读回来变成没有这个键：python-benedict 0.38.0 丢掉了空串参数](空值_benedict/benedict_空值丢键_中文版.md)**
 
-`benedict({"a": ""}).to_query_string()` 写出 `a=`，`from_query_string("a=")` 读回来却是 `{}`。正则那一侧允许 `=` 后面为空，`parse_qs` 那一侧按默认值把空值丢了；修复只给后者加了 `keep_blank_values=True`。八组输入里最意外的是同一个键出现两次：`a=&a=1` 修前得 `{'a': '1'}`，修后得 `{'a': ''}`。
+`benedict({"a": ""}).to_query_string()` 写出 `a=`，`from_query_string("a=")` 读回来却是 `{}`。四个发行版各跑一遍，这毛病从 0.37.0 起就在。正则那一侧允许 `=` 后面为空，`parse_qs` 那一侧按默认值把空值丢了；修复只给后者加了 `keep_blank_values=True`。八组输入里最意外的是同一个键出现两次：`a=&a=1` 修前得 `{'a': '1'}`，修后得 `{'a': ''}`。
 
 <sub>2026-11-06 · [English](空值_benedict/benedict_Empty_Query_Value_EN.md)</sub>
 

@@ -1,6 +1,6 @@
 # `a=` 读回来变成没有这个键：python-benedict 0.38.0 丢掉了空串参数
 
-一次查询串往返，同一个库两个方向说法不同：
+python-benedict 是带键路径的 dict 子类，`from_query_string` 把查询串读回字典。0.38.0 及更早，读回来的字典里没有那个空值键——一次查询串往返，同一个库两个方向说法不同：
 
 ```python
 from benedict import benedict
@@ -11,7 +11,7 @@ benedict.from_query_string("a=")        # {}   ← 0.38.0 及更早
 
 编码那一侧把 `{"a": ""}` 写成 `a=`，解码那一侧把 `a=` 读成「没有这个键」。表单里留空的可选字段、清空后仍要提交的搜索框，走到后端就少了一个键。
 
-0.38.0 及更早都这样，[python-benedict #604](https://github.com/fabiocaccamo/python-benedict/pull/604) 改一行修掉，0.39.0（2026-09-29）起带上修复。`pip install -U python-benedict` 即可。
+平坦的键值对从 0.37.0 起就这样，[python-benedict #604](https://github.com/fabiocaccamo/python-benedict/pull/604) 改一行修掉，0.39.0（2026-09-29）起带上修复，0.40.1（2026-10-20）是最新版。`pip install -U python-benedict` 即可。
 
 混在一串参数里更常见：
 
@@ -101,6 +101,24 @@ else:
 
 `--test` 按用例逐条断言，用的就是这些 JSON。`missing_equals` 那条只断言两版都失败（`ok` 为假）；报错文字两版都是 `Invalid query string: a&b=2`，是看输出对上的，不在断言里。
 
+## 四个发行版跑同一串查询
+
+把 PyPI 上的 0.37.0、0.38.0、0.39.0、0.40.1 四个 wheel 各解到一个目录，`sys.path` 一次只指一个，同一串输入跑四遍：
+
+| 输入 | 0.37.0 | 0.38.0 | 0.39.0 | 0.40.1 |
+| --- | --- | --- | --- | --- |
+| `a=&b=2` | `{'b': '2'}` | `{'b': '2'}` | `{'a': '', 'b': '2'}` | `{'a': '', 'b': '2'}` |
+| `a=` | `{}` | `{}` | `{'a': ''}` | `{'a': ''}` |
+| `a=1&b=` | `{'a': '1'}` | `{'a': '1'}` | `{'a': '1', 'b': ''}` | `{'a': '1', 'b': ''}` |
+| `a[b]=&a[c]=2` | `ValueError` | `{'a': {'c': '2'}}` | `{'a': {'b': '', 'c': '2'}}` | `{'a': {'b': '', 'c': '2'}}` |
+| `benedict({'a': ''}).to_query_string()` | `'a='` | `'a='` | `'a='` | `'a='` |
+
+发行日期：0.37.0 是 2026-05-09、0.38.0 是 2026-07-07、0.39.0 是 2026-09-29、0.40.1 是 2026-10-20。平面键的空值从 0.37.0 起就被丢，不是 0.38.0 才引进的。0.37.0 对 `a[b]=&a[c]=2` 直接抛 `ValueError: Invalid query string`，嵌套键里的空值那一格到 0.38.0 才被正则放行，再在 0.39.0 里被留住。编码方向四版都输出 `a=`，问题只在解码。
+
+同一串查询在四个 wheel 的 `benedict/serializers/query_string.py` 里留下的痕迹不用猜：`keep_blank_values` 出现 0、0、2、2 次（0.39.0 起一处注释、一处调用），`parse_qs(` 各 1 次；文件从 1,265 字节（0.37.0）到 2,993（0.38.0）到 3,175（0.39.0、0.40.1）。
+
+取法：`pip download --no-deps --only-binary :all: python-benedict==<版本>` 拿 wheel，解压后每个版本起一个子进程，`sys.path.insert(0, 目录)` 切换。
+
 ## 影响面是一条路
 
 benedict 读查询串有两个入口：
@@ -110,7 +128,7 @@ benedict.from_query_string("a=&b=2")          # 静态方法
 benedict("a=&b=2", format="query_string")     # 构造函数
 ```
 
-后者转调前者（`io_dict.py` 里 `from_query_string` 就是 `cls(s, format="query_string")`），一处修复两边都通。JSON、YAML、TOML、XML 那些序列化器不走这段代码，空字符串在它们里本来也没有「被当成缺失」的规则。
+后者转调前者（`io_dict.py` 里 `from_query_string` 就是 `cls(s, format="query_string")`），一处修复两边都通。JSON、YAML、TOML、XML 那些序列化器不走这段代码，空字符串在它们里本来也没有「被当成缺失」的规则。标准库 `parse_qs` 的默认值没变，Django 的 `request.GET`、Flask 的 `request.args` 各有自己的解析器——受影响的是用 benedict 读查询串的那些调用点。
 
 依赖旧行为的代码会看到多出来的键。修前要空值语义只能自己预处理——把 `a=` 换成占位符、读完再换回来，或者绕开 benedict 直接调 `parse_qs(s, keep_blank_values=True)`。修后这条绕路可以省掉，代价是 `a=&b=2` 从 `{'b': '2'}` 变成 `{'a': '', 'b': '2'}`。有意的行为变化。
 
