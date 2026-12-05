@@ -1,0 +1,52 @@
+<div align="center">
+
+# Windows 环境
+
+Windows 上的环境实录：编码、解释器、终端。都是实机踩出来的，每篇附一条能跑的自查。
+
+3 篇，中文单语。
+
+<sub>[← 笔记总目录](../README.md)</sub>
+
+</div>
+
+<table>
+<tr>
+<td width="88" align="center" valign="top"><a href="../编码_powershell/powershell51_UTF8无BOM脚本_中文版.md"><img src="../assets/collections/win-enc.svg" width="64"></a></td>
+<td valign="top">
+
+**[PowerShell 5.1 读 UTF-8 无 BOM：`E:\项目` 变成 `E:\椤圭洰`](../编码_powershell/powershell51_UTF8无BOM脚本_中文版.md)**
+
+奇数个汉字吞掉下一个字节，脚本成功跑完，什么都没做
+
+<sub>2026-12-04 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/171871883)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../解释器_python/windows_python_四个入口_中文版.md"><img src="../assets/collections/win-py.svg" width="64"></a></td>
+<td valign="top">
+
+**[`where python` 两个，`py -0p` 三行：Python 分四个入口](../解释器_python/windows_python_四个入口_中文版.md)**
+
+PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
+
+<sub>2026-12-05 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../默认终端_windows/windows_终端回落_conhost_中文版.md"><img src="../assets/collections/win-term.svg" width="64"></a></td>
+<td valign="top">
+
+**[所有终端变回 conhost 黑框：别名与两个 GUID 都没了](../默认终端_windows/windows_终端回落_conhost_中文版.md)**
+
+两级委派与三处零件：包注册、`wt.exe` 别名、`%%Startup` 两个值
+
+<sub>2026-12-05 · 未发平台</sub>
+
+</td>
+</tr>
+</table>
+
+<sub>[← 笔记总目录](../README.md)</sub>

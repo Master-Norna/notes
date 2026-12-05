@@ -49,6 +49,10 @@ TOPICS = {
     "停读卡死_ralphex": ("row", "bar", "overflow"),  # 一头不取，事件一格一格全堆在后面
     "间接动作_pypdf": ("steps", "tick", "gap"),  # 指针链上取到的还是引用本身，链在这一格断
     "调色板查找_pypdf": ("hatch", "bar", "truncate"),  # 查找表按 (hival+1)*nb 切片，乘积归零，那一条只剩虚线
+    "并行搭配_2080Ti": ("grid", "bar", "shift"),  # 四张卡两两成组，跨组那一道错开
+    "编码_powershell": ("row", "tick", "truncate"),  # 字节切错，后半截只剩虚线
+    "解释器_python": ("fan", "tick", "missing"),  # 四条入口出去，launcher 那本账里这一格空着
+    "默认终端_windows": ("steps", "bar", "truncate"),  # 两级委派，第二级没走到
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----
