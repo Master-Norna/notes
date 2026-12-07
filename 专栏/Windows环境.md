@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：编码、解释器、终端。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：编码、解释器、终端与行尾。都是实机踩出来的，每篇附一条能跑的自查。
 
-3 篇，中文单语。
+4 篇，中英双语。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -31,7 +31,7 @@ Windows 上的环境实录：编码、解释器、终端。都是实机踩出来
 
 PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
-<sub>2026-12-05 · 未发平台</sub>
+<sub>2026-12-05 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/171901015)</sub>
 
 </td>
 </tr>
@@ -43,7 +43,19 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 两级委派与三处零件：包注册、`wt.exe` 别名、`%%Startup` 两个值
 
-<sub>2026-12-05 · 未发平台</sub>
+<sub>2026-12-05 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/171939300)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../行尾_autocrlf/windows_git_行尾_中文版.md"><img src="../assets/collections/win-crlf.svg" width="64"></a></td>
+<td valign="top">
+
+**[Windows 上克隆下来，同一个文件的 SHA-256 变了](../行尾_autocrlf/windows_git_行尾_中文版.md)**
+
+同一份 blob，检出时 LF 换成 CRLF；`-text` 让字节跟着 commit 走
+
+<sub>2026-12-07 · 未发平台</sub>
 
 </td>
 </tr>

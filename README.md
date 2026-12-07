@@ -12,7 +12,7 @@
 
 读开源项目的 bug 修复时，我会把想不通的地方写下来。这些补丁大多很短：一个 `+1`、删掉的五行、一层 `try/finally`。可要讲清它为什么非这样改不可，往往得绕一大圈，翻论文、写复现、找反例。我也写错过，错了就在原文后面补上更正。
 
-另外几类东西也放在这里：一份从定义讲到本机部署的人工智能笔记，最近几个月做的一个桌面 Agent——「言」，还有 Windows 上撞过的环境问题——终端、解释器与编码。
+另外几类东西也放在这里：一份从定义讲到本机部署的人工智能笔记，最近几个月做的一个桌面 Agent——「言」，还有 Windows 上撞过的环境问题——终端、解释器、编码与行尾。
 
 ## 专栏
 
@@ -39,8 +39,8 @@
 <td width="88" align="center" valign="middle"><a href="专栏/言.md"><img src="assets/collections/yan.svg" width="56"></a></td>
 <td valign="middle">
 
-**[言](专栏/言.md)** · 6 篇<br>
-<sub>一个人写的桌面 Agent：对照、介绍、自举、内联可视化、本地部署与并行调参；2 篇发于 CSDN</sub>
+**[言](专栏/言.md)** · 8 篇<br>
+<sub>一个人写的桌面 Agent：对照、介绍、自举、内联可视化、记忆并发与本地部署调参；2 篇发于 CSDN</sub>
 
 </td>
 </tr>
@@ -48,8 +48,8 @@
 <td width="88" align="center" valign="middle"><a href="专栏/Windows环境.md"><img src="assets/collections/env.svg" width="56"></a></td>
 <td valign="middle">
 
-**[Windows 环境](专栏/Windows环境.md)** · 3 篇<br>
-<sub>Windows 上的编码、解释器与终端：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
+**[Windows 环境](专栏/Windows环境.md)** · 4 篇<br>
+<sub>Windows 上的编码、解释器、终端与行尾：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
 
 </td>
 </tr>

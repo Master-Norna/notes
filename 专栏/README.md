@@ -2,7 +2,7 @@
 
 # 专栏
 
-四类笔记，共 59 篇。
+四类笔记，共 62 篇。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -33,9 +33,9 @@
 <td width="88" align="center" valign="top"><a href="言.md"><img src="../assets/collections/yan.svg" width="64"></a></td>
 <td valign="top">
 
-**[言 · 6 篇](言.md)**
+**[言 · 8 篇](言.md)**
 
-一个人写的桌面 Agent：对照、介绍、自举、内联可视化、本地部署与并行调参
+一个人写的桌面 Agent：对照、介绍、自举、内联可视化、记忆并发与本地部署调参
 
 </td>
 </tr>
@@ -43,9 +43,9 @@
 <td width="88" align="center" valign="top"><a href="Windows环境.md"><img src="../assets/collections/env.svg" width="64"></a></td>
 <td valign="top">
 
-**[Windows 环境 · 3 篇](Windows环境.md)**
+**[Windows 环境 · 4 篇](Windows环境.md)**
 
-Windows 上的编码、解释器与终端回落，附能跑的自查脚本
+Windows 上的编码、解释器、终端回落与行尾，附能跑的自查脚本
 
 </td>
 </tr>
