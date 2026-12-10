@@ -39,8 +39,8 @@
 <td width="88" align="center" valign="middle"><a href="专栏/言.md"><img src="assets/collections/yan.svg" width="56"></a></td>
 <td valign="middle">
 
-**[言](专栏/言.md)** · 8 篇<br>
-<sub>一个人写的桌面 Agent：对照、介绍、自举、内联可视化、记忆并发与本地部署调参；2 篇发于 CSDN</sub>
+**[言](专栏/言.md)** · 10 篇<br>
+<sub>一个人写的桌面 Agent：对照、介绍、自举、内联可视化、记忆并发、一张图与本地部署调参；2 篇发于 CSDN</sub>
 
 </td>
 </tr>
@@ -48,8 +48,8 @@
 <td width="88" align="center" valign="middle"><a href="专栏/Windows环境.md"><img src="assets/collections/env.svg" width="56"></a></td>
 <td valign="middle">
 
-**[Windows 环境](专栏/Windows环境.md)** · 5 篇<br>
-<sub>Windows 上的编码、解释器、终端、行尾与命令别名：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
+**[Windows 环境](专栏/Windows环境.md)** · 6 篇<br>
+<sub>Windows 上的读脚本与写文件编码、解释器、终端、行尾与命令别名：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
 
 </td>
 </tr>

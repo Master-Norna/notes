@@ -50,6 +50,8 @@ TOPICS = {
     "间接动作_pypdf": ("steps", "tick", "gap"),  # 指针链上取到的还是引用本身，链在这一格断
     "调色板查找_pypdf": ("hatch", "bar", "truncate"),  # 查找表按 (hival+1)*nb 切片，乘积归零，那一条只剩虚线
     "审查分级_pypdf": ("row", "bar", "truncate"),  # 三条意见并排，有一条只剩虚线
+    "写出编码_powershell": ("row", "bar", "shift"),  # 同一行 中文 三条命令写三种字节，末一条错开
+    "KV量化_2080Ti": ("row", "bar", "gap"),  # 一排柱，上下文拉到 90K 那一档断成两截
     "别名遮蔽_powershell": ("steps", "tick", "swap"),  # 台阶上相邻两格对调，先命中的不是该命中的那一格
     "并行搭配_2080Ti": ("grid", "bar", "shift"),  # 四张卡两两成组，跨组那一道错开
     "编码_powershell": ("row", "tick", "truncate"),  # 字节切错，后半截只剩虚线

@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：编码、解释器、终端、行尾与命令别名。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾与命令别名。都是实机踩出来的，每篇附一条能跑的自查。
 
-5 篇，中英双语。
+6 篇，中英双语。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -54,6 +54,18 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 **[Windows 上克隆下来，同一个文件的 SHA-256 变了](../行尾_autocrlf/windows_git_行尾_中文版.md)**
 
 同一份 blob，检出时 LF 换成 CRLF；`-text` 让字节跟着 commit 走
+
+<sub>2026-12-07 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../写出编码_powershell/powershell_写文件编码_中文版.md"><img src="../assets/collections/win-write.svg" width="64"></a></td>
+<td valign="top">
+
+**[PowerShell 5.1 的三套默认编码：`Out-File` 写 UTF-16，`Set-Content` 写 GBK，`Export-Csv` 写 ASCII](../写出编码_powershell/powershell_写文件编码_中文版.md)**
+
+同一行 `中文` 三种落盘结果；下游 Python 前两种抛错，第三种静默丢字
 
 <sub>2026-12-07 · 未发平台</sub>
 
