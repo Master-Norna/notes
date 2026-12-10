@@ -10,9 +10,9 @@
 
 </div>
 
-读开源项目的 bug 修复时，我会把想不通的地方写下来。这些补丁大多很短：一个 `+1`、删掉的五行、一层 `try/finally`。可要讲清它为什么非这样改不可，往往得绕一大圈，翻论文、写复现、找反例。我也写错过，错了就在原文后面补上更正。
+读开源项目的 bug 修复、读别人的 PR 时，我会把想不通的地方写下来。这些补丁大多很短：一个 `+1`、删掉的五行、一层 `try/finally`。可要讲清它为什么非这样改不可，往往得绕一大圈，翻论文、写复现、找反例。我也写错过，错了就在原文后面补上更正。
 
-另外几类东西也放在这里：一份从定义讲到本机部署的人工智能笔记，最近几个月做的一个桌面 Agent——「言」，还有 Windows 上撞过的环境问题——终端、解释器、编码与行尾。
+另外几类东西也放在这里：一份从定义讲到本机部署的人工智能笔记，最近几个月做的一个桌面 Agent——「言」，还有 Windows 上撞过的环境问题——终端、解释器、编码、行尾与命令别名。
 
 ## 专栏
 
@@ -21,7 +21,7 @@
 <td width="88" align="center" valign="middle"><a href="专栏/开源项目.md"><img src="assets/collections/trace.svg" width="56"></a></td>
 <td valign="middle">
 
-**[开源项目 bug 追踪与复现](专栏/开源项目.md)** · 41 篇<br>
+**[开源项目 bug 追踪与复现](专栏/开源项目.md)** · 42 篇<br>
 <sub>8 个主题：从 PDF 对象语到 SQL 投影，每篇中英双语，多数配一个能跑的复现工程</sub>
 
 </td>
@@ -48,8 +48,8 @@
 <td width="88" align="center" valign="middle"><a href="专栏/Windows环境.md"><img src="assets/collections/env.svg" width="56"></a></td>
 <td valign="middle">
 
-**[Windows 环境](专栏/Windows环境.md)** · 4 篇<br>
-<sub>Windows 上的编码、解释器、终端与行尾：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
+**[Windows 环境](专栏/Windows环境.md)** · 5 篇<br>
+<sub>Windows 上的编码、解释器、终端、行尾与命令别名：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
 
 </td>
 </tr>

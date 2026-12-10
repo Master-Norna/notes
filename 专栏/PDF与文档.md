@@ -2,13 +2,25 @@
 
 # PDF 与文档
 
-pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径。
+pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上把意见分成留下、降级、撤回。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
 </div>
 
 <table>
+<tr>
+<td width="88" align="center" valign="top"><a href="../审查分级_pypdf/pypdf_三条审查意见_中文版.md"><img src="../审查分级_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[pypdf 上的三条审查意见：一条留下，一条降级，一条撤回](../审查分级_pypdf/pypdf_三条审查意见_中文版.md)**
+
+`/OpenType` 那条合规、可达、无真实样本，`== "Type1C"` 加兜底就够；撤回的那条当场能复现，错在样本缺 `/Widths`；strict 那条两边都抛 `PdfReadError`，只是先后不同。
+
+<sub>2026-12-09 · [English](../审查分级_pypdf/pypdf_Review_Triage_EN.md)</sub>
+
+</td>
+</tr>
 <tr>
 <td width="88" align="center" valign="top"><a href="../调色板查找_pypdf/pypdf_调色板查找_中文版.md"><img src="../调色板查找_pypdf/assets/icon.svg" width="64"></a></td>
 <td valign="top">

@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：编码、解释器、终端与行尾。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：编码、解释器、终端、行尾与命令别名。都是实机踩出来的，每篇附一条能跑的自查。
 
-4 篇，中英双语。
+5 篇，中英双语。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -56,6 +56,18 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 同一份 blob，检出时 LF 换成 CRLF；`-text` 让字节跟着 commit 走
 
 <sub>2026-12-07 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../别名遮蔽_powershell/powershell_curl别名_中文版.md"><img src="../assets/collections/win-alias.svg" width="64"></a></td>
+<td valign="top">
+
+**[`curl -sS` 在 5.1 报参数错误：那个 `curl` 是 `Invoke-WebRequest` 的别名](../别名遮蔽_powershell/powershell_curl别名_中文版.md)**
+
+别名排在函数与程序之前，5.1 的 `curl` 永远轮不到 `curl.exe`
+
+<sub>2026-12-09 · 未发平台</sub>
 
 </td>
 </tr>

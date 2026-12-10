@@ -49,6 +49,8 @@ TOPICS = {
     "停读卡死_ralphex": ("row", "bar", "overflow"),  # 一头不取，事件一格一格全堆在后面
     "间接动作_pypdf": ("steps", "tick", "gap"),  # 指针链上取到的还是引用本身，链在这一格断
     "调色板查找_pypdf": ("hatch", "bar", "truncate"),  # 查找表按 (hival+1)*nb 切片，乘积归零，那一条只剩虚线
+    "审查分级_pypdf": ("row", "bar", "truncate"),  # 三条意见并排，有一条只剩虚线
+    "别名遮蔽_powershell": ("steps", "tick", "swap"),  # 台阶上相邻两格对调，先命中的不是该命中的那一格
     "并行搭配_2080Ti": ("grid", "bar", "shift"),  # 四张卡两两成组，跨组那一道错开
     "编码_powershell": ("row", "tick", "truncate"),  # 字节切错，后半截只剩虚线
     "解释器_python": ("fan", "tick", "missing"),  # 四条入口出去，launcher 那本账里这一格空着

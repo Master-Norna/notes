@@ -2,7 +2,7 @@
 
 # 专栏
 
-四类笔记，共 62 篇。
+四类笔记，共 64 篇。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -13,7 +13,7 @@
 <td width="88" align="center" valign="top"><a href="开源项目.md"><img src="../assets/collections/trace.svg" width="64"></a></td>
 <td valign="top">
 
-**[开源项目 bug 追踪与复现 · 41 篇](开源项目.md)**
+**[开源项目 bug 追踪与复现 · 42 篇](开源项目.md)**
 
 8 个主题：PDF 对象语、Python 工程工具、配置与格式、代码扫描、Agent、Shell、网络与时间、数据与解析
 
@@ -43,9 +43,9 @@
 <td width="88" align="center" valign="top"><a href="Windows环境.md"><img src="../assets/collections/env.svg" width="64"></a></td>
 <td valign="top">
 
-**[Windows 环境 · 4 篇](Windows环境.md)**
+**[Windows 环境 · 5 篇](Windows环境.md)**
 
-Windows 上的编码、解释器、终端回落与行尾，附能跑的自查脚本
+Windows 上的编码、解释器、终端回落、行尾与命令别名，附能跑的自查脚本
 
 </td>
 </tr>
