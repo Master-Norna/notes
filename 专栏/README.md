@@ -2,7 +2,7 @@
 
 # 专栏
 
-四类笔记，共 67 篇。
+四类笔记，共 71 篇。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -13,7 +13,7 @@
 <td width="88" align="center" valign="top"><a href="开源项目.md"><img src="../assets/collections/trace.svg" width="64"></a></td>
 <td valign="top">
 
-**[开源项目 bug 追踪与复现 · 42 篇](开源项目.md)**
+**[开源项目 bug 追踪与复现 · 46 篇](开源项目.md)**
 
 8 个主题：PDF 对象语、Python 工程工具、配置与格式、代码扫描、Agent、Shell、网络与时间、数据与解析
 

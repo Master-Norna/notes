@@ -57,6 +57,10 @@ TOPICS = {
     "编码_powershell": ("row", "tick", "truncate"),  # 字节切错，后半截只剩虚线
     "解释器_python": ("fan", "tick", "missing"),  # 四条入口出去，launcher 那本账里这一格空着
     "默认终端_windows": ("steps", "bar", "truncate"),  # 两级委派，第二级没走到
+    "错图_pypdf": ("hatch", "tick", "truncate"),  # 一个字段几条读路径交错，后一条没跟上，只剩虚线
+    "模式不变_pypdf": ("hatch", "bar", "flip"),  # plain 与 layout 两向交织，其中一格方向反了
+    "差异口径_pypdf": ("grid", "bar", "double"),  # 同一批文件数了两遍，这一格劈成并排两份
+    "懒查询_pypdf": ("ring", "bar", "flip"),  # 缓存绕一圈回来，元组里两个位置反了
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----

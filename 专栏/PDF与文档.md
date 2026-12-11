@@ -2,13 +2,61 @@
 
 # PDF 与文档
 
-pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上把意见分成留下、降级、撤回。
+pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的五条审查判据。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
 </div>
 
 <table>
+<tr>
+<td width="88" align="center" valign="top"><a href="../错图_pypdf/pypdf_报错变成错图_中文版.md"><img src="../错图_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[报错变成了错图：pypdf 只展开了数据，没展开图片路径](../错图_pypdf/pypdf_报错变成错图_中文版.md)**
+
+`/DCT` 在 main 上抛 `DeprecationError`，#4622 让它能读，图片却成了 218 B 的 PNG、第一个像素 (255, 216, 255)；全名 `/DCTDecode` 得到 632 B 与 (10, 20, 30)。
+
+<sub>2026-12-11 · [English](../错图_pypdf/pypdf_Filter_Abbreviation_Image_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../模式不变_pypdf/pypdf_没变的那个模式_中文版.md"><img src="../模式不变_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[作者说没变的那个模式变了：pypdf 合并两种模式的字体查找](../模式不变_pypdf/pypdf_没变的那个模式_中文版.md)**
+
+PR 正文写着 `plain text mode did not change`；未挂 reader 的页在 plain 下新抛 `AttributeError`，1,289 页真实语料却零差异，两句得分开写。
+
+<sub>2026-12-11 · [English](../模式不变_pypdf/pypdf_Plain_Text_Mode_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../差异口径_pypdf/pypdf_62份文件还是110页_中文版.md"><img src="../差异口径_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[62 份文件还是 110 页：同一个补丁的两个差异数](../差异口径_pypdf/pypdf_62份文件还是110页_中文版.md)**
+
+3 页口径数出 62 份文件的文本变了，全页口径数出 110 页、落在 74 份里；`chars_changed: 0`，变的只有换行与空格。
+
+<sub>2026-12-11 · [English](../差异口径_pypdf/pypdf_Diff_Counting_Bases_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../懒查询_pypdf/pypdf_懒查询盖住错误_中文版.md"><img src="../懒查询_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[页数是对的，表是错的：pypdf 恢复缓存里写反的元组](../懒查询_pypdf/pypdf_懒查询盖住错误_中文版.md)**
+
+恢复缓存按 `(generation, offset)` 解包，`reader.pages` 的按需扫描把错误盖住，增量 writer 拿到 0 页；两个位置对调就回到 1 页。
+
+<sub>2026-12-11 · [English](../懒查询_pypdf/pypdf_Recovery_Cache_Order_EN.md)</sub>
+
+</td>
+</tr>
 <tr>
 <td width="88" align="center" valign="top"><a href="../审查分级_pypdf/pypdf_三条审查意见_中文版.md"><img src="../审查分级_pypdf/assets/icon.svg" width="64"></a></td>
 <td valign="top">

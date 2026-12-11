@@ -21,7 +21,7 @@
 <td width="88" align="center" valign="middle"><a href="专栏/开源项目.md"><img src="assets/collections/trace.svg" width="56"></a></td>
 <td valign="middle">
 
-**[开源项目 bug 追踪与复现](专栏/开源项目.md)** · 42 篇<br>
+**[开源项目 bug 追踪与复现](专栏/开源项目.md)** · 46 篇<br>
 <sub>8 个主题：从 PDF 对象语到 SQL 投影，每篇中英双语，多数配一个能跑的复现工程</sub>
 
 </td>
