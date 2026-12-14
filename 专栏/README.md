@@ -2,7 +2,7 @@
 
 # 专栏
 
-四类笔记，共 71 篇。
+四类笔记，共 73 篇。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -43,9 +43,9 @@
 <td width="88" align="center" valign="top"><a href="Windows环境.md"><img src="../assets/collections/env.svg" width="64"></a></td>
 <td valign="top">
 
-**[Windows 环境 · 6 篇](Windows环境.md)**
+**[Windows 环境 · 8 篇](Windows环境.md)**
 
-Windows 上的读脚本与写文件编码、解释器、终端回落、行尾与命令别名，附能跑的自查脚本
+Windows 上的读脚本与写文件编码、解释器、终端回落、行尾、命令别名与执行策略，附能跑的自查脚本
 
 </td>
 </tr>

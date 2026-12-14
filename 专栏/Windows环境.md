@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾与命令别名。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、脚本执行策略与下载进度。都是实机踩出来的，每篇附一条能跑的自查。
 
-6 篇，中英双语。
+8 篇，中英双语。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -55,7 +55,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 同一份 blob，检出时 LF 换成 CRLF；`-text` 让字节跟着 commit 走
 
-<sub>2026-12-07 · 未发平台</sub>
+<sub>2026-12-07 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172030095)</sub>
 
 </td>
 </tr>
@@ -67,7 +67,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 同一行 `中文` 三种落盘结果；下游 Python 前两种抛错，第三种静默丢字
 
-<sub>2026-12-07 · 未发平台</sub>
+<sub>2026-12-07 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172240244)</sub>
 
 </td>
 </tr>
@@ -79,7 +79,31 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 别名排在函数与程序之前，5.1 的 `curl` 永远轮不到 `curl.exe`
 
-<sub>2026-12-09 · 未发平台</sub>
+<sub>2026-12-09 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172187451)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../脚本禁用_npm/powershell_npm脚本禁用_中文版.md"><img src="../assets/collections/win-npm.svg" width="64"></a></td>
+<td valign="top">
+
+**[npm 报「已禁用脚本运行」：PowerShell 把 npm 解析到了 npm.ps1](../脚本禁用_npm/powershell_npm脚本禁用_中文版.md)**
+
+执行策略与下载标记各拦各的，`npm.cmd` 就在同一个目录里
+
+<sub>2026-12-14 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../下载慢_iwr/powershell_iwr进度条_中文版.md"><img src="../assets/collections/win-iwr.svg" width="64"></a></td>
+<td valign="top">
+
+**[同一个 30 MB，PowerShell 5.1 的 Invoke-WebRequest 跑 12.9 秒：进度条吃掉的](../下载慢_iwr/powershell_iwr进度条_中文版.md)**
+
+时间花在进度条渲染上，不在网络上；一行 `SilentlyContinue` 就够
+
+<sub>2026-12-14 · 未发平台</sub>
 
 </td>
 </tr>
