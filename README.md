@@ -40,7 +40,7 @@
 <td valign="middle">
 
 **[言](专栏/言.md)** · 10 篇<br>
-<sub>一个人写的桌面 Agent：对照、介绍、自举、内联可视化、记忆并发、一张图与本地部署调参；2 篇发于 CSDN</sub>
+<sub>一个人写的桌面 Agent：对照、介绍、自举、内联可视化、记忆并发、一张图与本地部署调参；6 篇发于 CSDN</sub>
 
 </td>
 </tr>
@@ -54,6 +54,8 @@
 </td>
 </tr>
 </table>
+
+CSDN 专栏：[开源项目 bug 追踪与复现](https://blog.csdn.net/MsterNZ/category_13222799.html) · [人工智能学习笔记](https://blog.csdn.net/MsterNZ/category_13223745.html) · [言——轻量化智能体](https://blog.csdn.net/MsterNZ/category_13227034.html) · [Windows环境](https://blog.csdn.net/MsterNZ/category_13231626.html) · [部署调参](https://blog.csdn.net/MsterNZ/category_13231627.html)
 
 ## 复现代码
 
