@@ -39,7 +39,7 @@
 <td width="88" align="center" valign="middle"><a href="专栏/言.md"><img src="assets/collections/yan.svg" width="56"></a></td>
 <td valign="middle">
 
-**[言](专栏/言.md)** · 10 篇<br>
+**[言](专栏/言.md)** · 12 篇<br>
 <sub>一个人写的桌面 Agent：对照、介绍、自举、内联可视化、记忆并发、一张图与本地部署调参；6 篇发于 CSDN</sub>
 
 </td>

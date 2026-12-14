@@ -425,6 +425,35 @@ ICONS["yan-bot"] = [
     rect(14, 18, 68, 16, 4, INK, 5),
 ]
 
+# ---- 2026-12-14 扩：Qwen4 部署实录与代际对照两篇 ----
+# Qwen4 部署实录：左边三小层进右边的高栈，朱色圈出被激活的那一处
+ICONS["yan-qwen4"] = [
+    rect(12, 16, 28, 20, 3, GRAY, 4),
+    rect(12, 40, 28, 20, 3, GRAY, 4),
+    rect(12, 64, 28, 20, 3, GRAY, 4),
+    rect(56, 16, 28, 68, 3, GRAY, 4),
+    line(40, 26, 56, 26, GRAY, 3),
+    line(40, 50, 56, 50, GRAY, 3),
+    line(40, 74, 56, 74, GRAY, 3),
+    ring(70, 36, 6, INK, 4),
+    line(64, 50, 76, 50, INK, 4),
+    line(64, 60, 76, 60, INK, 4),
+]
+# 代际对照：旧一代矮、新一代高，朱色箭头从左到右
+ICONS["yan-gen"] = [
+    rect(10, 20, 24, 56, 3, GRAY, 4),
+    rect(62, 12, 24, 72, 3, GRAY, 4),
+    line(18, 34, 26, 34, GRAY, 3),
+    line(18, 48, 26, 48, GRAY, 3),
+    line(18, 62, 26, 62, GRAY, 3),
+    line(70, 26, 78, 26, GRAY, 3),
+    line(70, 40, 78, 40, GRAY, 3),
+    line(70, 54, 78, 54, GRAY, 3),
+    line(70, 68, 78, 68, GRAY, 3),
+    line(34, 48, 62, 48, INK, 5),
+    '<polygon points="62,48 56,44 56,52" fill="#d1603d"/>',
+]
+
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
