@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、脚本执行策略与下载进度。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量与码页。都是实机踩出来的，每篇附一条能跑的自查。
 
-8 篇，中英双语。
+10 篇，中英双语。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -102,6 +102,30 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 **[同一个 30 MB，PowerShell 5.1 的 Invoke-WebRequest 跑 12.9 秒：进度条吃掉的](../下载慢_iwr/powershell_iwr进度条_中文版.md)**
 
 时间花在进度条渲染上，不在网络上；一行 `SilentlyContinue` 就够
+
+<sub>2026-12-14 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../环境变量_setx/powershell_setx环境变量_中文版.md"><img src="../assets/collections/win-setx.svg" width="64"></a></td>
+<td valign="top">
+
+**[setx 报了成功，当前窗口却看不到：环境块是启动时的快照](../环境变量_setx/powershell_setx环境变量_中文版.md)**
+
+注册表写了，当前进程与子进程都看不到；新开一个终端才有
+
+<sub>2026-12-14 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../乱码_码页/powershell_码页乱码_中文版.md"><img src="../assets/collections/win-cp.svg" width="64"></a></td>
+<td valign="top">
+
+**[原生命令输出的 UTF-8 中文，PowerShell 5.1 和 7 都读成乱码：chcp 65001 不管用](../乱码_码页/powershell_码页乱码_中文版.md)**
+
+解码认的是 `[Console]::OutputEncoding`，`chcp 65001` 改不动它
 
 <sub>2026-12-14 · 未发平台</sub>
 

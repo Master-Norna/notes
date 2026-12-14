@@ -48,8 +48,8 @@
 <td width="88" align="center" valign="middle"><a href="专栏/Windows环境.md"><img src="assets/collections/env.svg" width="56"></a></td>
 <td valign="middle">
 
-**[Windows 环境](专栏/Windows环境.md)** · 8 篇<br>
-<sub>Windows 上的读脚本与写文件编码、解释器、终端、行尾、命令别名与执行策略：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
+**[Windows 环境](专栏/Windows环境.md)** · 10 篇<br>
+<sub>Windows 上的读脚本与写文件编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量与码页：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
 
 </td>
 </tr>
