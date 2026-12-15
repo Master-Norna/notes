@@ -127,7 +127,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 解码认的是 `[Console]::OutputEncoding`，`chcp 65001` 改不动它
 
-<sub>2026-12-14 · 未发平台</sub>
+<sub>2026-12-14 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172502204)</sub>
 
 </td>
 </tr>
