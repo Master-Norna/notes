@@ -10,7 +10,7 @@ The fork is historical: layout mode was added later, kept its own font lookup, a
 
 #4620 sets out to remove the difference. It adds `_create_fonts()` (`pypdf/_page.py:142`), which pulls out "build a Font object from the `/Font` dictionary" so both modes can share it. Only the same fonts through the same dereference can make the two outputs match.
 
-The old `_layout_mode_fonts()` is deleted outright, with no reference left anywhere in the tree, and three docstrings in `_fixed_width_page.py` were changed along with it. That step says more about the intent than the new function does: this is not a patch on layout mode, it is two lookups collapsed into one.
+The old `_layout_mode_fonts()` is deleted outright, with no reference left anywhere in the tree, and three docstrings in `_fixed_width_page.py` were changed along with it. That step says more about the intent than the new function does: two lookups collapsed into one.
 
 ## The position of one line
 
@@ -43,7 +43,7 @@ The sweep is straightforward: for each file, run `extract_text()` and `extract_t
 
 The PR itself claims 465 files with only the 4 pages of iss2877 changing, and that falls inside both of my passes.
 
-So this is not "users are already hitting it"; it is "the summary in the PR body does not hold for one public usage".
+So this is not that users are already hitting it; it is that the summary in the PR body does not hold for one public usage.
 
 Those two sentences have to be kept apart. **Reachable when constructed plus zero hits in real files argues for "worth raising, not blocking"**; calling it a defect overstates it, and calling it harmless lets the wrong sentence through.
 
