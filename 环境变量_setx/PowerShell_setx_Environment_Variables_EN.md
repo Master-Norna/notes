@@ -6,7 +6,7 @@ Run `setx MY_VAR hello` in a terminal, and this is the line that comes back (mea
 成功: 指定的值已得到保存。
 ```
 
-That line reads "Success: the specified value has been saved." Now check the current process's environment variables with `Get-ChildItem Env:` — MY_VAR is not in the list. setx did not lie: the value really was written, into the registry; but `Get-ChildItem Env:` reads the current process's own environment block, that block of memory was copied at the moment the process was created, and setx does not touch any already-running process.
+That line reads "Success: the specified value has been saved." Now check the current process's environment variables with `Get-ChildItem Env:` — MY_VAR is not in the list. setx did not lie: the value really was written, into the registry; but `Get-ChildItem Env:` reads the current process's own environment block; that block of memory was copied at the moment the process was created, and setx does not touch any already-running process.
 
 The one-sentence answer: **the environment block is a snapshot taken at process start; setx only writes the registry**. The fix is direct too: open a new terminal window and it is there; if you need it in the current window as well, add one line with `$env:MY_VAR = 'hello'`, or read it from the registry and write it into the current process.
 
@@ -41,9 +41,9 @@ AfterCleanup      Machine=[] User=[] Process=[from-setx] Env-Drive=[True]
   registry clean: yes
 ```
 
-Read it line by line. First the .NET API writes the value into the User layer: the registry now has `from-api`, while the current process's `Process` and the `Env:` drive are both empty; the two child processes started along the way cannot see it either — cmd prints `[%YAN_PROBE_SETX_51%]` verbatim, because its environment block also lacks the variable and the percent-sign reference is treated as ordinary characters; python's `os.environ` shows ABSENT. Now write with setx instead: the User layer becomes `from-setx`, and the current process and child processes still see nothing. The `registry:` line is what `reg query HKCU\Environment` reads back: setx writes the `REG_SZ` type.
+Read it line by line. First the .NET API writes the value into the User layer: the registry now has `from-api`, while the current process's `Process` and the `Env:` drive are both empty; the two child processes started along the way cannot see it either; cmd prints `[%YAN_PROBE_SETX_51%]` verbatim, because its environment block also lacks the variable and the percent-sign reference is treated as ordinary characters; python's `os.environ` shows ABSENT. Now write with setx instead: the User layer becomes `from-setx`, and the current process and child processes still see nothing. The `registry:` line is what `reg query HKCU\Environment` reads back: setx writes the `REG_SZ` type.
 
-The last two lines are the fix and the cleanup. The fix: write the User layer's value into the current process's Process layer, `Env-Drive` turns True at once, and the same cmd child immediately prints `[from-setx]` — a child process always sees its parent's block; this line is the most direct evidence in the piece. The cleanup: after the registry is deleted back to empty, the current process's Process layer still holds `from-setx` and `Env-Drive` is still True — the process block does not change when the registry entry is deleted; the three ledgers each go their own way.
+The last two lines are the fix and the cleanup. The fix: write the User layer's value into the current process's Process layer, `Env-Drive` turns True at once, and the same cmd child immediately prints `[from-setx]`; a child process always sees its parent's block. The cleanup: after the registry is deleted back to empty, the current process's Process layer still holds `from-setx` and `Env-Drive` is still True: the process block does not change when the registry entry is deleted; the three ledgers each go their own way.
 
 ![Environment variables in three layers and the process tree: setx writes into the User layer of the registry, where the value lives; the current window's environment block is a snapshot from startup and does not contain it; child processes inherit the old snapshot and lack it too; after writing the registry value into the Process layer, the current window and its children see it at once; a terminal newly started from explorer takes a fresh snapshot and sees it](assets/fig1_three_layers.png)
 
@@ -55,7 +55,7 @@ The [setx documentation](https://learn.microsoft.com/en-us/windows-server/admini
 
 It writes into the master environment in the registry; variables set with setx take effect only in future command windows, not in the current command window. Everything in this piece grows out of that one sentence.
 
-Two side notes. One is `/M`: with it, setx writes the machine-level Environment (under HKLM), requires administrator rights, and affects all users; the experiments in this piece are all at the user level. The other is the 1024-character limit, written on the same page of the docs — feed it 1100 characters and setx truncates and still reports success:
+Two side notes. One is `/M`: with it, setx writes the machine-level Environment (under HKLM), requires administrator rights, and affects all users; the experiments in this piece are all at the user level. The other is the 1024-character limit, written on the same page of the docs. Feed it 1100 characters and setx truncates and still reports success:
 
 ```
 警告: 正保存的数据被裁断到 1024 字符。 成功: 指定的值已得到保存。
