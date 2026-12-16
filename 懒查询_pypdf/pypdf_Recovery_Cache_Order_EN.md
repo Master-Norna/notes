@@ -62,7 +62,7 @@ Incremental mode assumes the reader's xref can be trusted and does no per-object
 
 A plain `append()` rebuilds the object table and cannot show an xref error; incremental mode moves objects one by one, and only that exposes the "take the largest generation" step.
 
-The writer gets 0 pages. The incremental clone picks the largest generation among the ones an object number appears in (`_writer.py:1393` onward):
+The writer gets 0 pages. The incremental clone picks the largest generation across all xref entries containing the object number (`_writer.py:1393` onward):
 
 ```python
 generation = max(
