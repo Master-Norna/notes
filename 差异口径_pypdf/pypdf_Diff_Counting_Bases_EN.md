@@ -6,13 +6,13 @@ For the same line-break patch I counted 62 files whose text changed; a second, i
 
 [#4621](https://github.com/py-pdf/pypdf/pull/4621) changes the line-break test: when a run of text moves down and its font size shrinks, treat it as a new line rather than a continuation of the same line. It fixes cases like a small heading glued to the end of the previous line. The author supplied four test parameters; on main three fail and one passes — the superscript case already passed.
 
-What has to be guarded against is the other direction: small text inside a line — subscripts, units, footnote markers — being split off as a new line. That judgement can only rest on real files, so I swept a corpus.
+What has to be guarded against is the other direction: small text inside a line (subscripts, units, footnote markers) being split off as a new line. That judgement can only rest on real files, so I swept a corpus.
 
 ## Two counting bases
 
 The corpus is the PDF Association's stressful corpus, `batch1.tgz`, 1.96 GB; the site states that this batch is the JIRA attachments from PDFBOX, and unpacking it gives 3,791 PDFs.
 
-The full-page basis is far slower: a pass over the 3-page basis takes tens of minutes, a full-page pass is measured in hours. So the first round sampled the first 3 pages, to see which files the differences fell in, before deciding whether a full run was worth it.
+The full-page basis is far slower: a pass over the 3-page basis takes tens of minutes, a full-page pass is measured in hours. So the first round sampled the first 3 pages, to see which files had differences, before deciding whether a full run was worth it.
 
 My sweep is in `sweep_4621_text2.py`: take the first 3 pages of each file (`reader.pages[:3]`), extract them from both trees, join the three pages of text with `\x00` and take a sha1. Each file has a watchdog and is skipped on timeout; of the 3,791 files, 3,790 ran to completion, 117 of them raised the same extraction error on both sides, the rest were comparable, and 62 hashed differently.
 
@@ -25,7 +25,7 @@ The second review switched to the full-page basis: 3,788 files, 11,665 pages, te
 
 The two numbers do not answer the same question. **62 is the number of files where at least one page changed; 110 is how many pages changed.** Sampling the first 3 pages also misses any change from page 4 on. Setting 62 against 110 can only yield the wrong conclusion that someone miscounted.
 
-Each unit has its own use: accepting a fix is a file-level question — which files behave differently; assessing risk is a page-level question — how many pages are affected in total. A file count alone makes the change look smaller than it is; a page count alone hides the blast radius.
+Each unit has its own use: accepting a fix is a file-level question (which files behave differently); assessing risk is a page-level question (how many pages are affected in total). A file count alone makes the change look smaller than it is; a page count alone hides the blast radius.
 
 The 3-page basis exists to screen files, not to quantify: it tells you which 62 files are worth opening; the full-page basis then counts pages. The reverse does not hold — the full-page basis does not tell you which files changed as a whole, it only gives pages.
 
@@ -33,7 +33,7 @@ The 3-page basis exists to screen files, not to quantify: it tells you which 62 
 
 `chars_changed: 0`. Across the 110 pages, not one character changed; only line breaks and spaces.
 
-The second script computes that number itself: strip the whitespace from both texts, then compare the character sequences. `abc` and `a b\nc` are identical under this basis — the separator is exactly what is in question, not the characters.
+The second script computes that number itself: strip the whitespace from both texts, then compare the character sequences. `abc` and `a b\nc` are identical under this basis: the separator is exactly what is in question, not the characters.
 
 The 110 pages are under one percent of the 11,665.
 
@@ -61,7 +61,7 @@ The PR touches only separators because `_post_process_text_operation` decides on
 
 Keep the space test bound to the old font size and let only the line-break threshold see the new one. Measured on the 110 pages: 71 keep the PR's output, 35 go back to main, 4 differ from both.
 
-Note that `font_state._replace(font_size=self.font_size)` does not work: `font_size` feeds both the line-break threshold and the space width, so replacing that one field moves both at once.
+`font_state._replace(font_size=self.font_size)` does not work: `font_size` feeds both the line-break threshold and the space width, so replacing that one field moves both at once.
 
 My public comment stops at "separable": `spacewidth` and `str_widths` should share one font size, and that half can be changed on its own; how the threshold should be set is a different judgement and belongs to the author. Those 4 pages that differ from both show a third state, and I did not finish explaining them.
 
@@ -77,4 +77,4 @@ The review also used 7.1.1 as a control: `heading19_5` is broken in 7.1.1 and th
 
 Denominator, unit, sampling window. Leave one out and two numbers look contradictory while each is saying something else.
 
-The 110 pages from the review do not refute 62; they expand "62 files" into "110 pages". To say how much a fix changed, both numbers are needed.
+The 110 pages from the review do not refute 62; they expand 62 files into 110 pages. To say how much a fix changed, both numbers are needed.
