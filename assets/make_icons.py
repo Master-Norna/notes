@@ -61,6 +61,7 @@ TOPICS = {
     "模式不变_pypdf": ("hatch", "bar", "flip"),  # plain 与 layout 两向交织，其中一格方向反了
     "差异口径_pypdf": ("grid", "bar", "double"),  # 同一批文件数了两遍，这一格劈成并排两份
     "懒查询_pypdf": ("ring", "bar", "flip"),  # 缓存绕一圈回来，元组里两个位置反了
+    "丢解引用_pypdf": ("grid", "bar", "outlier"),  # 格子里有一格偏出了位置：该送到的是对象本体，送到的是引用本身
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----

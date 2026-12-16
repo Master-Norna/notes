@@ -2,13 +2,25 @@
 
 # PDF 与文档
 
-pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的五条审查判据。
+pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的六条审查判据。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
 </div>
 
 <table>
+<tr>
+<td width="88" align="center" valign="top"><a href="../丢解引用_pypdf/pypdf_丢解引用_中文版.md"><img src="../丢解引用_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[少了一次解引用：pypdf 容忍 PR 里的一个 TypeError](../丢解引用_pypdf/pypdf_丢解引用_中文版.md)**
+
+把 `[]` 换成 `.get()` 治了缺键的 `KeyError`，同一行也丢掉一次解引用：间接 `/Size` 从能克隆变成抛 `TypeError`；作者当天认领「that is my regression」，修复与回归测试跟着落地。
+
+<sub>2026-12-16 · [English](../丢解引用_pypdf/pypdf_Missing_Dereference_EN.md)</sub>
+
+</td>
+</tr>
 <tr>
 <td width="88" align="center" valign="top"><a href="../错图_pypdf/pypdf_报错变成错图_中文版.md"><img src="../错图_pypdf/assets/icon.svg" width="64"></a></td>
 <td valign="top">
