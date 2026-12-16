@@ -33,9 +33,9 @@ kinds[target].add("direct" if direct else "transitive")
 "dependency_roots": sorted({root for root, _ in usage[key]}),
 ```
 
-对 `child` 来说，`kinds` 里只有 `transitive`，`usage` 里却有根 `""`——`parent` 是从根出发的，`child` 又从 `parent` 走到，于是「根能到达它」。两个字段都没错：一个说它没被直接声明，一个说它够得着。`roots` 描述的是可达性，`kind` 描述的才是声明。
+对 `child` 来说，`kinds` 里只有 `transitive`，`usage` 里却有根 `""`：`parent` 是从根出发的，`child` 又从 `parent` 走到，于是「根能到达它」。两个字段都没错：一个说它没被直接声明，一个说它够得着。`roots` 描述的是可达性，`kind` 描述的才是声明。
 
-`roots` 不是没人要的中间量。导出成 CycloneDX 时，每条 occurrence 都写进组件的 `properties`，`roots` 一起带过去，回答的是「这个包被哪个 workspace 拉进来的」。单仓库里它区分不出什么，monorepo 里 `packages/a` 和 `packages/b` 各依赖一版同名包时，这条信息就是唯一的出处。删掉导出器里的一个条件，不等于删掉这个字段。
+`roots` 不是没人要的中间量。导出成 CycloneDX 时，每条 occurrence 都写进组件的 `properties`，`roots` 一起带过去，回答「这个包被哪个 workspace 拉进来的」。单仓库里它区分不出什么，monorepo 里 `packages/a` 和 `packages/b` 各依赖一版同名包时，这条信息就是唯一的出处。删掉导出器里的一个条件，不等于删掉这个字段。
 
 ## 导出器把「够得着」当成了「直接」
 
@@ -50,7 +50,7 @@ def _is_direct(occurrence: dict) -> bool:
     )
 ```
 
-三个条件取或。前两个各有分工：`dependency_kind == "direct"` 认直接声明，`"lockfile_version" not in occurrence` 认没有锁文件的清单条目——`requirements.txt` 里写死版本的那种，没有图可走，只能按声明算。第三个把 `roots` 非空也当成直接，而在 yarn 收集器里，这个字段对每一个被遍历到的包都非空。
+三个条件取或。前两个各有分工：`dependency_kind == "direct"` 认直接声明，`"lockfile_version" not in occurrence` 认没有锁文件的清单条目——`requirements.txt` 里写死版本的那种，没有图可走，只能按声明算。第三个把 `roots` 非空也算直接，而在 yarn 收集器里，这个字段对每一个被遍历到的包都非空。
 
 `child` 于是进了 `direct` 集合，`_relationships()` 给它挂上一条从根发出的边；而 `parent -> child` 那条本来就由 `_graph()` 产生，一真一假叠在一起。
 
@@ -90,17 +90,17 @@ def _is_direct(occurrence: dict) -> bool:
  "comment": "Recorded in the inventory; dependency path from the root was not recorded."}
 ```
 
-「清单里记了它，但从根出发的路径没记下来」——这句话是实情。比「根依赖它」准确。
+「清单里记了它，但从根出发的路径没记下来」——这句话是实情，比「根依赖它」准确。
 
 `_graph()` 这边也有同样的取舍：缺节点算「依赖未知」，不写成「没有依赖」；只有锁定记录、且图标记为完整时，才发包与包之间的边。图不完整时它返回空列表，一条包边都不发，宁可少说。
 
-`--strict` 管不到这里。它的语义是「清单不完整就退出 2」：`requirements.txt` 没锁版本、某个 lockfile 读不懂，才拦下来。这次的清单是完整的，命令退出 0，错的是关系本身——完整性检查和关系正确性是两件事。
+`--strict` 管不到这里。它的语义是「清单不完整就退出 2」：`requirements.txt` 没锁版本、某个 lockfile 读不懂，才拦下来。这次的清单是完整的，命令退出 0，错的是关系本身，完整性和关系正确性是两件事。
 
 ## 哪些 lockfile 会碰到
 
 不是每个收集器都给 `dependency_roots` 填值。cargo、composer、gemfile、gradle、nuget、pipfile、poetry、pubspec 的实现里，这个字段固定写 `[]`，删掉那一支对它们没有任何影响。npm 只在包被直接声明时才写 `roots`（`npm_lockfile.py:514`），这类包本来就靠 `kind` 判成直接。会给可达但未声明的包也记上根的，是 yarn、pnpm、uv 三条——也只有这三条会多出那条边。
 
-CycloneDX 不走这段代码。`roots` 作为 occurrence 属性仍写进 CycloneDX 的 `properties`，信息没丢，只是不再被当成「直接声明」的证据。
+CycloneDX 不走这段代码。`roots` 作为 occurrence 属性仍写进 CycloneDX 的 `properties`，信息没丢，只是不再当作「直接声明」的证据。
 
 PR 里另有一段验证记录，是作者机器上的数：`test_licenses.py`、`test_sbom.py`、`test_sbom_lockfiles.py` 三个文件 144 passed；新增的两条参数化用例套在旧判断上 1 failed / 1 passed，失败的那条正是多出来的根边；扩到 12 个文件的 SBOM、许可证与 lockfile 选择集，642 passed、1 skipped、6 deselected——被 deselect 的六条要建符号链接，Windows 上 `WinError 1314` 建不了。本文的三组只覆盖导出这一段，不重复那批数字。
 

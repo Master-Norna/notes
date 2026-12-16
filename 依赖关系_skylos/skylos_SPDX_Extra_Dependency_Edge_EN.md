@@ -33,7 +33,7 @@ kinds[target].add("direct" if direct else "transitive")
 "dependency_roots": sorted({root for root, _ in usage[key]}),
 ```
 
-For `child`, `kinds` holds only `transitive`, while `usage` holds the root `""` — `parent` was reached from the root, `child` was reached from `parent`, so "the root can reach it". Neither field is wrong: one says it was never declared, the other says it is reachable. `roots` describes reachability; `kind` describes declaration.
+For `child`, `kinds` holds only `transitive`, while `usage` holds the root `""`: `parent` was reached from the root, `child` was reached from `parent`, so "the root can reach it". Neither field is wrong: one says it was never declared, the other says it is reachable. `roots` describes reachability; `kind` describes declaration.
 
 `roots` is not an unwanted intermediate. When exporting to CycloneDX, every occurrence writes its properties onto the component, and `roots` travels along, answering "which workspace pulled this package in". In a single-repo layout it distinguishes nothing; in a monorepo, where `packages/a` and `packages/b` each depend on a different version of the same name, that information is the only place to find out. Deleting one condition in the exporter is not the same as deleting this field.
 
@@ -52,9 +52,9 @@ def _is_direct(occurrence: dict) -> bool:
 
 Three conditions or-ed together. The first two have their jobs: `dependency_kind == "direct"` recognises a direct declaration, and `"lockfile_version" not in occurrence` recognises a manifest entry without a lockfile — the kind of `requirements.txt` that pins versions by hand, where there is no graph to walk and a declaration is all there is. The third treats a non-empty `roots` as direct too, and in the Yarn collector that field is non-empty for every package the walk touches.
 
-So `child` lands in the `direct` set, `_relationships()` hangs a root edge on it, and the `parent -> child` edge that `_graph()` produces anyway sits next to it — one real, one invented.
+So `child` lands in the `direct` set, `_relationships()` hangs a root edge on it, and the `parent -> child` edge that `_graph()` produces anyway sits next to it: one real, one invented.
 
-The `SPDXID`s on both edges are derived from the purl: `_package_id()` replaces unsafe characters in `pkg:npm/child@2.0.0` and appends the first ten hex digits of the purl's sha256. The same package gets the same ID in every export, so the suffix in `SPDXRef-Package-npm-child-2.0.0-4c33f08f2a` is that digest — which means diffing two documents shows the extra edge at a glance, without parsing package names first.
+The `SPDXID`s on both edges are derived from the purl: `_package_id()` replaces unsafe characters in `pkg:npm/child@2.0.0` and appends the first ten hex digits of the purl's sha256. The same package gets the same ID in every export, so the suffix in `SPDXRef-Package-npm-child-2.0.0-4c33f08f2a` is that digest, and diffing two documents shows the extra edge at a glance, without parsing package names first.
 
 ## Three comparisons
 
@@ -90,7 +90,7 @@ The third comparison marks the recorded graph as incomplete (`receipt["complete"
  "comment": "Recorded in the inventory; dependency path from the root was not recorded."}
 ```
 
-"Recorded in the inventory, but the path from the root was not recorded" — that is the truth, and more accurate than "the root depends on it".
+"Recorded in the inventory, but the path from the root was not recorded" — that is the truth, more accurate than "the root depends on it".
 
 `_graph()` makes the same trade elsewhere: a missing node counts as "dependency unknown" rather than "no dependencies", and package-to-package edges are emitted only when there is a locked record and the graph is marked complete. With an incomplete graph it returns nothing at all, one package edge short rather than one too many.
 
