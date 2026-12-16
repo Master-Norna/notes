@@ -39,7 +39,7 @@ Without `/ToUnicode`, `character_map` is always empty, the condition is always t
 
 My sample was the core font name `/Helvetica` with an embedded Type1 (`dup 65 /alpha put`). Three trees, three results: main gives `α`, the PR tree gives `A`, an untouched baseline gives `A`. It looked like a clean functional regression, and the phrase "the embedded font is overridden by the standard font" went into the review text.
 
-The sample was the problem. Can a standard 14 font be embedded? 32000-2's erratum (Table 109) says yes — "specifying them enables a standard font to be overridden" — and the NOTE in 9.8.1 says the descriptor fields point at the embedded program. But the same line carries half a sentence more: FirstChar, LastChar, Widths and FontDescriptor must be present or absent together. My sample had `/FontDescriptor` (with `/FontFile`) and no `/Widths`. That is a mixed state, outside the specification.
+The sample was the problem. Can a standard 14 font be embedded? 32000-2's erratum (Table 109) says yes ("specifying them enables a standard font to be overridden"), and the NOTE in 9.8.1 says the descriptor fields point at the embedded program. But the same line carries half a sentence more: FirstChar, LastChar, Widths and FontDescriptor must be present or absent together. My sample had `/FontDescriptor` (with `/FontFile`) and no `/Widths`. That is a mixed state, outside the specification.
 
 Fill in all four keys and rerun: main, the PR tree and the baseline all print `α`. Nothing changes. The overwrite only happens on non-conforming input, so "functional regression" does not hold.
 
@@ -47,11 +47,11 @@ I posted a correction, withdrew "overwrites", and kept the other half: without `
 
 ## Downgraded: who raises first under strict mode
 
-The third comment is subtler. The patch replaced the `try/except PdfReadError` at `generic/_font.py:419` with a bare `isinstance`. I changed the sample's `/FontFile2 7 0 R` to the non-existent `8 0 R`: main still extracts text under `strict=True` (warns, skips), while the PR tree raises `PdfReadError: Could not find object.`
+The third comment differs only in order. The patch replaced the `try/except PdfReadError` at `generic/_font.py:419` with a bare `isinstance`. I changed the sample's `/FontFile2 7 0 R` to the non-existent `8 0 R`: main still extracts text under `strict=True` (warns, skips), while the PR tree raises `PdfReadError: Could not find object.`
 
-At first I wrote "strict regression" too. Only on rechecking did it turn out that both sides expect `PdfReadError`; the difference is who raises first. Main logs the font error at `0xfcc4` and hands the test a wrapper from the content stream, `Error reading PDF file.` The PR tree lets the font error bubble up. Swap the guard back and the same file swaps messages.
+At first I wrote "strict regression" too. Rechecking showed both sides expect `PdfReadError`; the difference is who raises first. Main logs the font error at `0xfcc4` and hands the test a wrapper from the content stream, `Error reading PDF file.` The PR tree lets the font error bubble up. Swap the guard back and the same file swaps messages.
 
-So this is not a behavioural regression: it is that the strict branch of the test from #2995 no longer reaches the content stream. Whether strict mode should raise on a broken font stream is a contract call for the maintainers. The author replied `I'm putting it back.` on December 9, and the guard went back.
+So the strict branch of the test from #2995 no longer reaches the content stream. Whether strict mode should raise on a broken font stream is a contract call for the maintainers. The author replied `I'm putting it back.` on December 9, and the guard went back.
 
 The same day I also lowered the severity of a smaller comment: `if not font_descriptor.font_file` looks like it treats a stream with only `/Length`, no `/Length1` or `/Filter`, as falsey (streams read by pypdf do not keep `/Length`, so `bool(stream)` is the dictionary length). But Table 127 requires `/Length1` for Type1/TrueType and `/Subtype` for `/FontFile3`, so a conforming stream is never falsey; across 63 readable PDFs and 243 font streams in `resources/`, not one was missing. Only non-conforming files can trigger it. That one became a nit.
 
