@@ -91,7 +91,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 执行策略与下载标记各拦各的，`npm.cmd` 就在同一个目录里
 
-<sub>2026-12-14 · 未发平台</sub>
+<sub>2026-12-14 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172563189)</sub>
 
 </td>
 </tr>
