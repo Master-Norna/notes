@@ -57,7 +57,7 @@ COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL
 
 [about_Execution_Policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1) 文档写着：Restricted 是 Windows 客户端的默认执行策略，「允许个别命令，但不允许脚本」；所有作用域都是 Undefined 时，生效的就是 Restricted。Restricted 拦的是 PowerShell 脚本——.ps1、.psm1、.ps1xml、配置文件；`.cmd` 是批处理，不在这份名单里，关对它不存在。
 
-还有一种是公司 GPO：「Turn on Script Execution」策略设为禁用，脚本就不运行，等价于 Restricted，而且它覆盖所有作用域的策略——CurrentUser 自己设成 RemoteSigned 也盖不过它。这类报错很少是 npm 自己变了，多是机器变了：新电脑什么都不设就是 Restricted，公司域策略一更新也可能把脚本执行整个关掉。
+还有一种是公司 GPO：「Turn on Script Execution」策略设为禁用，脚本就不运行，等价于 Restricted，而且它覆盖所有作用域的策略，CurrentUser 自己设成 RemoteSigned 也盖不过它。这类报错很少是 npm 自己变了，多是机器变了：新电脑什么都不设就是 Restricted，公司域策略一更新也可能把脚本执行整个关掉。
 
 复现不用改系统设置，起个子进程就行：
 
@@ -74,7 +74,7 @@ powershell -NoProfile -ExecutionPolicy Restricted -Command "npm.cmd -v"
 
 批处理照常过去。同一个 npm，从 cmd.exe 里调也是过去的：cmd 按 PATHEXT 解析——上一节那张表，里面没有 `.PS1`，它捡到的是 `npm.cmd`；实测 `cmd /c npm -v` 输出 10.9.9。这道关只存在于 PowerShell 的加载路径上。
 
-策略若是 AllSigned，npm.ps1 同样被拦——它没有签名；两壳实测退出码都是 1，文案换成 `not digitally signed`（未进行数字签名），与下一节的 MOTW 关是同一句。
+策略若是 AllSigned，npm.ps1 同样被拦，它没有签名；两壳实测退出码都是 1，文案换成 `not digitally signed`（未进行数字签名），与下一节的 MOTW 关是同一句。
 
 顺手看本机的策略清单：
 
@@ -115,7 +115,7 @@ powershell -NoProfile -ExecutionPolicy RemoteSigned -File $p
 
 两壳实测都被拦。5.1 报 `The file ... is not digitally signed. You cannot run this script on the current system.`，7 报 `文件 ... 未进行数字签名。无法在当前系统上运行此脚本。`——和关卡一那句 `running scripts is disabled`（已禁用脚本运行）不是一句。
 
-两个细节。一，起决定作用的是 `ZoneId=3` 这一行：只有 `Zone.Identifier` 流、没有这一行，不会触发拦截——复现脚本第一版没写它，没复现，补上才拦。二，不是所有下载器都打标记：文档点名 `curl.exe`、`Invoke-RestMethod`、`Invoke-WebRequest`，用它们下载的文件可能不带标记。
+两个细节。一，起决定作用的是 `ZoneId=3` 这一行：只有 `Zone.Identifier` 流、没有这一行，不会触发拦截。复现脚本第一版没写它，没复现，补上才拦。二，不是所有下载器都打标记：文档点名 `curl.exe`、`Invoke-RestMethod`、`Invoke-WebRequest`，用它们下载的文件可能不带标记。
 
 查一个文件带没带标记，`Get-Item` 的 `-Stream` 参数直接读出来：带标记的文件按 `-Stream Zone.Identifier` 查，得到 `[ZoneTransfer]` 与 `ZoneId=3` 的内容；没标记的文件按 `-Stream *` 查，只有默认流 `:$DATA`。
 
@@ -144,7 +144,7 @@ powershell -NoProfile -ExecutionPolicy RemoteSigned -File $p
 | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` | 这个用户的脚本规则，落注册表 | MOTW 关还在；GPO 机器上盖不过 |
 | 子进程 `-ExecutionPolicy Bypass` | 一个会话的策略 | 关窗即失效 |
 
-选哪条，看撞上的是哪道关、机器是谁的。撞 MOTW，`Unblock-File` 是对症的修法；标记跟着文件走，解掉一次，同一文件就不再拦——上面实测里解开就跑。撞 Restricted 且机器是自己的，RemoteSigned 是开发机上的常见配置——文档的口径是执行策略属于纵深防御、不是安全边界，它照样拦从互联网下载的未签名脚本，只放行本地脚本。公司机器上策略多半被 GPO 锁着，设置命令可以成功、生效策略不变；这时候 `npm.cmd` 是不必求人的一条路。
+选哪条，看撞上的是哪道关、机器是谁的。撞 MOTW，`Unblock-File` 是对症的修法；标记跟着文件走，解掉一次，同一文件就不再拦，上面实测里解开就跑。撞 Restricted 且机器是自己的，RemoteSigned 是开发机上的常见配置。文档的口径是执行策略属于纵深防御、不是安全边界，它照样拦从互联网下载的未签名脚本，只放行本地脚本。公司机器上策略多半被 GPO 锁着，设置命令可以成功、生效策略不变；这时候 `npm.cmd` 是不必求人的一条路。
 
 ## 先问它解析到了什么
 

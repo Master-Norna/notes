@@ -14,7 +14,7 @@ npm : File D:\Program Files\npm.ps1 cannot be loaded because running scripts is 
     + FullyQualifiedErrorId : UnauthorizedAccess
 ```
 
-The answer in one sentence: in PowerShell, the name `npm` resolves to `npm.ps1` — it is a script, not a batch file; scripts have to pass two gates, the execution policy and the download mark, while PowerShell declines to pick up the `npm.cmd` sitting in the same directory. In a hurry, `npm.cmd -v` gets you past it.
+The answer in one sentence: in PowerShell, the name `npm` resolves to `npm.ps1`, a script rather than a batch file; scripts have to pass two gates, the execution policy and the download mark, while PowerShell declines to pick up the `npm.cmd` sitting in the same directory. In a hurry, `npm.cmd -v` gets you past it.
 
 The machine is Windows 11 26H2 (build 26300.10251), `powershell.exe` 5.1.26100.10248, `pwsh` 7.6.11, node v22.23.3, npm 10.9.9. The local execution policy is RemoteSigned, `npm.ps1` carries no download mark, and `npm -v` works here; what gets bitten are machines defaulting to Restricted, machines locked by a corporate GPO, and scripts you downloaded that carry the mark.
 
@@ -49,17 +49,17 @@ Both 5.1 and 7 resolve to `foo.ps1`, and running `foo` outputs `FROM-PS1`. Now l
 COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL
 ```
 
-So this is not a PATHEXT ordering issue. PowerShell scans PATH directory by directory; within the same directory `.ps1` beats `.cmd` (`.bat` loses too). Across directories it is the other way round: put `foo.cmd` in one directory and `foo.ps1` in another, and whichever directory comes first in PATH wins; swap the two directories and the winner swaps with them. The rule in one sentence: **which directory wins first is decided by the PATH order; within one directory, .ps1 beats .cmd**.
+So this is not a PATHEXT ordering issue. PowerShell scans PATH directory by directory; within the same directory `.ps1` beats `.cmd` (`.bat` loses too). Across directories it is the other way round: put `foo.cmd` in one directory and `foo.ps1` in another, and whichever directory comes first in PATH wins; swap the two directories and the winner swaps with them. The rule: **which directory wins first is decided by the PATH order; within one directory, .ps1 beats .cmd**.
 
 `npx` behaves the same and resolves to `npx.ps1`. yarn and pnpm are not installed on this machine; not tested.
 
 ## Gate 1: the execution policy
 
-The [about_Execution_Policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1) documentation says Restricted is the default execution policy for Windows clients — it "permits individual commands, but doesn't allow scripts"; when every scope is Undefined, Restricted is what takes effect. Restricted blocks PowerShell scripts — .ps1, .psm1, .ps1xml, profile files; `.cmd` is a batch file, not on that list, and the gate does not exist for it.
+The [about_Execution_Policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1) documentation says Restricted is the default execution policy for Windows clients, which "permits individual commands, but doesn't allow scripts"; when every scope is Undefined, Restricted is what takes effect. Restricted blocks PowerShell scripts: .ps1, .psm1, .ps1xml, profile files; `.cmd` is a batch file, not on that list, and the gate does not exist for it.
 
 There is also the corporate GPO: with the "Turn on Script Execution" policy set to disabled, scripts do not run — equivalent to Restricted, and it overrides the policy of every scope; setting CurrentUser to RemoteSigned yourself does not override it. Errors like this are rarely npm changing by itself; more often the machine changed: a new computer with nothing set is Restricted, and a corporate domain policy update can switch script execution off entirely.
 
-Reproducing this needs no system setting change — just start a child process:
+Reproducing this needs no system setting change; just start a child process:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Restricted -Command "npm -v"
@@ -72,7 +72,7 @@ powershell -NoProfile -ExecutionPolicy Restricted -Command "npm.cmd -v"
 # 10.9.9
 ```
 
-The batch file passes as usual. The same npm called from cmd.exe also passes: cmd resolves by PATHEXT — in the table from the previous section there is no `.PS1`, so it picks up `npm.cmd`; measured, `cmd /c npm -v` outputs 10.9.9. This gate exists only on PowerShell's load path.
+The batch file passes as usual. The same npm called from cmd.exe also passes: cmd resolves by PATHEXT: in the table from the previous section there is no `.PS1`, so it picks up `npm.cmd`; measured, `cmd /c npm -v` outputs 10.9.9. This gate exists only on PowerShell's load path.
 
 If the policy is AllSigned, npm.ps1 is blocked the same way — it is not signed; on both shells the measured exit code is 1, and the message changes to `not digitally signed`, the same sentence as the MOTW gate in the next section.
 
@@ -144,7 +144,7 @@ When you hit this error, three commands locate it: `Get-Command npm` shows what 
 | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` | this user's script rules, written to the registry | the MOTW gate stays; on GPO machines it does not override |
 | Child process `-ExecutionPolicy Bypass` | the policy of one session | gone when the window closes |
 
-Which one to pick depends on which gate you hit and whose machine it is. Against MOTW, `Unblock-File` is the fix that matches the cause; the mark travels with the file, and once unblocked the same file is no longer stopped — in the measurement above, unblocking let it run. Against Restricted on your own machine, RemoteSigned is a common configuration for development boxes — the documentation's position is that the execution policy is defense in depth, not a security boundary; it still blocks unsigned scripts downloaded from the Internet and lets local scripts through. On company machines the policy is usually locked by GPO; the setting command can succeed while the effective policy stays unchanged; in that case `npm.cmd` is the way that needs no one's permission.
+Which one to pick depends on which gate you hit and whose machine it is. Against MOTW, `Unblock-File` is the fix that matches the cause; the mark travels with the file, and once unblocked the same file is no longer stopped; in the measurement above, unblocking let it run. Against Restricted on your own machine, RemoteSigned is a common configuration for development boxes — the documentation's position is that the execution policy is defense in depth, not a security boundary; it still blocks unsigned scripts downloaded from the Internet and lets local scripts through. On company machines the policy is usually locked by GPO; the setting command can succeed while the effective policy stays unchanged; in that case `npm.cmd` is the way that needs no one's permission.
 
 ## Ask what it resolved to first
 
