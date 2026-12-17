@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页与备份退出码。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页、备份退出码、zip 文件名编码与路径长度上限。都是实机踩出来的，每篇附一条能跑的自查。
 
-11 篇，中英双语；已发篇目收在 [CSDN 专栏「Windows环境」](https://blog.csdn.net/MsterNZ/category_13231626.html)。
+13 篇，中英双语；已发篇目收在 [CSDN 专栏「Windows环境」](https://blog.csdn.net/MsterNZ/category_13231626.html)。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -138,6 +138,30 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 **[robocopy 复制成功却退出码 1：`-ne 0` 的检查把成功判成失败](../退出码_robocopy/robocopy_退出码_中文版.md)**
 
 退出码是位标志：0 到 7 都算干完，≥8 才是真错；第一次成功复制恰好是 1
+
+<sub>2026-12-17 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../文件名乱码_zip/zip_文件名乱码_中文版.md"><img src="../assets/collections/win-zip.svg" width="64"></a></td>
+<td valign="top">
+
+**[zip 解压乱码：同一个压缩包，资源管理器和 Python 解出不同的名字](../文件名乱码_zip/zip_文件名乱码_中文版.md)**
+
+规范只硬约定 bit 11；没置位时各家各按各的表解——同一个 Expand-Archive，5.1 和 7 坏得相反
+
+<sub>2026-12-17 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../路径上限_260/windows_路径260_中文版.md"><img src="../assets/collections/win-maxpath.svg" width="64"></a></td>
+<td valign="top">
+
+**[Windows 路径 260 字符上限：文件明明在，Python 却报 No such file or directory](../路径上限_260/windows_路径260_中文版.md)**
+
+可用上限其实是 259；超限路径上多数工具只报「找不到」，git 是唯一说实话的
 
 <sub>2026-12-17 · 未发平台</sub>
 
