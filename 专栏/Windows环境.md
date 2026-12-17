@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量与码页。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页与备份退出码。都是实机踩出来的，每篇附一条能跑的自查。
 
-10 篇，中英双语；已发篇目收在 [CSDN 专栏「Windows环境」](https://blog.csdn.net/MsterNZ/category_13231626.html)。
+11 篇，中英双语；已发篇目收在 [CSDN 专栏「Windows环境」](https://blog.csdn.net/MsterNZ/category_13231626.html)。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -128,6 +128,18 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 解码认的是 `[Console]::OutputEncoding`，`chcp 65001` 改不动它
 
 <sub>2026-12-14 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172502204)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../退出码_robocopy/robocopy_退出码_中文版.md"><img src="../assets/collections/win-exit.svg" width="64"></a></td>
+<td valign="top">
+
+**[robocopy 复制成功却退出码 1：`-ne 0` 的检查把成功判成失败](../退出码_robocopy/robocopy_退出码_中文版.md)**
+
+退出码是位标志：0 到 7 都算干完，≥8 才是真错；第一次成功复制恰好是 1
+
+<sub>2026-12-17 · 未发平台</sub>
 
 </td>
 </tr>
