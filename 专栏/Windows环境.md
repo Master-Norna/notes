@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页、备份退出码、zip 文件名编码与路径长度上限。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页、备份退出码、zip 文件名编码、路径长度上限、路径通配符与 JSON 序列化深度。都是实机踩出来的，每篇附一条能跑的自查。
 
-13 篇，中英双语；已发篇目收在 [CSDN 专栏「Windows环境」](https://blog.csdn.net/MsterNZ/category_13231626.html)。
+15 篇，中英双语；已发篇目收在 [CSDN 专栏「Windows环境」](https://blog.csdn.net/MsterNZ/category_13231626.html)。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -164,6 +164,30 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 可用上限其实是 259；超限路径上多数工具只报「找不到」，git 是唯一说实话的
 
 <sub>2026-12-17 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../通配符路径_powershell/powershell_路径通配符_中文版.md"><img src="../assets/collections/win-glob.svg" width="64"></a></td>
+<td valign="top">
+
+**[目录明明在、Test-Path 说不存在，Remove-Item 还删错了目录：PowerShell 路径里的 `[ ]` 是通配符](../通配符路径_powershell/powershell_路径通配符_中文版.md)**
+
+字符类只收集合里的一个字符；无近似名时说「不存在」，有诱饵时读、进、删全落在诱饵上
+
+<sub>2026-12-18 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../JSON深度_powershell/powershell_JSON深度_中文版.md"><img src="../assets/collections/win-json.svg" width="64"></a></td>
+<td valign="top">
+
+**[ConvertTo-Json 的 -Depth 默认是 2：第三层起的对象变成 "@{d=1}" 字符串，5.1 连警告都没有](../JSON深度_powershell/powershell_JSON深度_中文版.md)**
+
+截断处不报错也不丢弃，换成对象自己的字符串形式；5.1 完全静默，7.1 起才有一条警告
+
+<sub>2026-12-18 · 未发平台</sub>
 
 </td>
 </tr>
