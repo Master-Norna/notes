@@ -103,7 +103,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 时间花在进度条渲染上，不在网络上；一行 `SilentlyContinue` 就够
 
-<sub>2026-12-14 · 未发平台</sub>
+<sub>2026-12-14 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172621643)</sub>
 
 </td>
 </tr>
@@ -151,7 +151,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 规范只硬约定 bit 11；没置位时各家各按各的表解——同一个 Expand-Archive，5.1 和 7 坏得相反
 
-<sub>2026-12-17 · 未发平台</sub>
+<sub>2026-12-17 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172684995)</sub>
 
 </td>
 </tr>
