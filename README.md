@@ -48,8 +48,8 @@
 <td width="88" align="center" valign="middle"><a href="专栏/Windows环境.md"><img src="assets/collections/env.svg" width="56"></a></td>
 <td valign="middle">
 
-**[Windows 环境](专栏/Windows环境.md)** · 15 篇<br>
-<sub>Windows 上的读脚本与写文件编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页、备份退出码、zip 文件名编码、路径长度上限、路径通配符与 JSON 序列化深度：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
+**[Windows 环境](专栏/Windows环境.md)** · 18 篇<br>
+<sub>Windows 上的读脚本与写文件编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页、备份退出码、zip 文件名编码与条目分隔符、路径长度上限、路径通配符、JSON 序列化深度与数字类型、CSV 空行：每次都是先撞上，再回头把机制查清，附能跑的自查脚本</sub>
 
 </td>
 </tr>

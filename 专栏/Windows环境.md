@@ -2,9 +2,9 @@
 
 # Windows 环境
 
-Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页、备份退出码、zip 文件名编码、路径长度上限、路径通配符与 JSON 序列化深度。都是实机踩出来的，每篇附一条能跑的自查。
+Windows 上的环境实录：读脚本与写文件的编码、解释器、终端、行尾、命令别名、执行策略、下载进度、环境变量、码页、备份退出码、zip 文件名编码与条目分隔符、路径长度上限、路径通配符、JSON 序列化深度与数字类型、CSV 空行。都是实机踩出来的，每篇附一条能跑的自查。
 
-15 篇，中英双语；已发篇目收在 [CSDN 专栏「Windows环境」](https://blog.csdn.net/MsterNZ/category_13231626.html)。
+18 篇，中英双语；已发篇目收在 [CSDN 专栏「Windows环境」](https://blog.csdn.net/MsterNZ/category_13231626.html)。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
@@ -186,6 +186,42 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 **[ConvertTo-Json 的 -Depth 默认是 2：第三层起的对象变成 "@{d=1}" 字符串，5.1 连警告都没有](../JSON深度_powershell/powershell_JSON深度_中文版.md)**
 
 截断处不报错也不丢弃，换成对象自己的字符串形式；5.1 完全静默，7.1 起才有一条警告
+
+<sub>2026-12-18 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../JSON数字_powershell/powershell_JSON数字_中文版.md"><img src="../assets/collections/win-jsonnum.svg" width="64"></a></td>
+<td valign="top">
+
+**[ConvertFrom-Json 的数字：5.1 给 Decimal、7 给 Double，`0.1+0.2 -eq 0.3` 从 True 翻成 False](../JSON数字_powershell/powershell_JSON数字_中文版.md)**
+
+打印输出两壳一模一样，差别只在 -eq 比较里显形；金额脚本从 5.1 迁 7 会静默变样
+
+<sub>2026-12-18 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../csv空行_python/python_csv空行_中文版.md"><img src="../assets/collections/win-csv.svg" width="64"></a></td>
+<td valign="top">
+
+**[Python csv 模块：不写 `newline=''`，Windows 上每行结尾变 `\r\r\n`，读回 3 行成 6 行](../csv空行_python/python_csv空行_中文版.md)**
+
+csv 写 `\r\n`、文本层再翻一次，多出的 `\r` 被读成空行；Linux 上字节完全相同
+
+<sub>2026-12-18 · 未发平台</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../zip分隔符_powershell/powershell_zip分隔符_中文版.md"><img src="../assets/collections/win-zsep.svg" width="64"></a></td>
+<td valign="top">
+
+**[Compress-Archive 5.1：zip 条目分隔符用反斜杠，Windows 解着没事、Linux 解出带字面 `\` 的文件名](../zip分隔符_powershell/powershell_zip分隔符_中文版.md)**
+
+ZIP 规范用 `/`、5.1 写 `\`：Windows 解压层自己消化掉，包到 Linux 目录树全丢
 
 <sub>2026-12-18 · 未发平台</sub>
 

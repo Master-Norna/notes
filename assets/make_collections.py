@@ -345,6 +345,34 @@ ICONS["win-json"] = [
 ]
 
 
+# ---- 2026-12-18 扩三：ConvertFrom-Json 数字类型、csv 空行、Compress-Archive 条目分隔符三篇 ----
+
+# 数字类型：两道灰横杠是等号，一道朱色斜杠把它划掉——打印输出两壳一样，
+# -eq 比较却从 True 翻成 False
+ICONS["win-jsonnum"] = [
+    line(26, 40, 70, 40, GRAY, 6),
+    line(26, 56, 70, 56, GRAY, 6),
+    line(60, 26, 36, 70, INK, 6),
+]
+
+# csv 空行：三条灰数据行，行与行之间夹一道细朱行——漏写 newline='' 多出的
+# \r 被读成一行空行，3 行读回 6 行
+ICONS["win-csv"] = [
+    line(20, 26, 76, 26, GRAY, 5),
+    line(34, 37, 62, 37, INK, 3),
+    line(20, 48, 76, 48, GRAY, 5),
+    line(34, 59, 62, 59, INK, 3),
+    line(20, 70, 76, 70, GRAY, 5),
+]
+
+# zip 条目分隔符：灰色正斜杠与朱色反斜杠相对——规范用 /、5.1 写 \，
+# 一个字节之差，Windows 与 Linux 两种命运
+ICONS["win-zsep"] = [
+    line(26, 70, 40, 26, GRAY, 6),
+    line(56, 26, 70, 70, INK, 6),
+]
+
+
 # ---- 2026-12-04 扩：三个大类的类目图标，加两组篇目图标（学习笔记 9、言 5） ----
 import math
 
