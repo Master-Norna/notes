@@ -211,7 +211,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 csv 写 `\r\n`、文本层再翻一次，多出的 `\r` 被读成空行；Linux 上字节完全相同
 
-<sub>2026-12-18 · 未发平台</sub>
+<sub>2026-12-18 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172743293)</sub>
 
 </td>
 </tr>
