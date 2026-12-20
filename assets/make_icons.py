@@ -62,6 +62,8 @@ TOPICS = {
     "差异口径_pypdf": ("grid", "bar", "double"),  # 同一批文件数了两遍，这一格劈成并排两份
     "懒查询_pypdf": ("ring", "bar", "flip"),  # 缓存绕一圈回来，元组里两个位置反了
     "丢解引用_pypdf": ("grid", "bar", "outlier"),  # 格子里有一格偏出了位置：该送到的是对象本体，送到的是引用本身
+    "多解一次_pypdf": ("steps", "bar", "double"),  # 六道检查里同一格解了两次：第一次已解出 None，第二次再解就崩
+    "Type3窗口_pypdf": ("fence", "bar", "grow"),  # 同样高的窗口，这一格比别的都大：窗口开宽了一倍
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----

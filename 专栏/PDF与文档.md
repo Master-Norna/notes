@@ -2,13 +2,37 @@
 
 # PDF 与文档
 
-pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的六条审查判据。
+pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的八条审查判据。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
 </div>
 
 <table>
+<tr>
+<td width="88" align="center" valign="top"><a href="../多解一次_pypdf/pypdf_多解一次引用_中文版.md"><img src="../多解一次_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[多解了一次引用：pypdf 的 form 检查崩在一条悬空引用上](../多解一次_pypdf/pypdf_多解一次引用_中文版.md)**
+
+`[]` 已解过引用，又调一次 `.get_object()`：`PDFBOX-1037-0.pdf` 第 6 页 head 的 layout 整页抛 `AttributeError`，删掉两处即修。
+
+<sub>2026-12-20 · [English](../多解一次_pypdf/pypdf_Extra_Dereference_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../Type3窗口_pypdf/pypdf_Type3取整窗口_中文版.md"><img src="../Type3窗口_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[多开的半个单位：pypdf 的 Type3 取整窗口吞掉了一个真空格](../Type3窗口_pypdf/pypdf_Type3取整窗口_中文版.md)**
+
+附件里 76 次命中误差最大恰是 0.5，`< str_widths + 1` 宽了一倍：两字形合成 `A A` 变 `AA`，收紧到 `<= +0.5` 仍修得好附件。
+
+<sub>2026-12-20 · [English](../Type3窗口_pypdf/pypdf_Type3_Rounding_Window_EN.md)</sub>
+
+</td>
+</tr>
 <tr>
 <td width="88" align="center" valign="top"><a href="../丢解引用_pypdf/pypdf_丢解引用_中文版.md"><img src="../丢解引用_pypdf/assets/icon.svg" width="64"></a></td>
 <td valign="top">
