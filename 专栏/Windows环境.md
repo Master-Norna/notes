@@ -163,7 +163,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 可用上限其实是 259；超限路径上多数工具只报「找不到」，git 是唯一说实话的
 
-<sub>2026-12-17 · 未发平台</sub>
+<sub>2026-12-17 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172787023)</sub>
 
 </td>
 </tr>
