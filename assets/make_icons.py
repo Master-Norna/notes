@@ -64,6 +64,7 @@ TOPICS = {
     "丢解引用_pypdf": ("grid", "bar", "outlier"),  # 格子里有一格偏出了位置：该送到的是对象本体，送到的是引用本身
     "多解一次_pypdf": ("steps", "bar", "double"),  # 六道检查里同一格解了两次：第一次已解出 None，第二次再解就崩
     "Type3窗口_pypdf": ("fence", "bar", "grow"),  # 同样高的窗口，这一格比别的都大：窗口开宽了一倍
+    "短写卡死_tokio": ("steps", "tick", "truncate"),  # 最高一级被截掉一截，缺的那段只剩虚线：写到 MAX_RW_COUNT 停住，最后 4,096 字节再没等到边沿
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----
