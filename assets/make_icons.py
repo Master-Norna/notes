@@ -65,6 +65,9 @@ TOPICS = {
     "多解一次_pypdf": ("steps", "bar", "double"),  # 六道检查里同一格解了两次：第一次已解出 None，第二次再解就崩
     "Type3窗口_pypdf": ("fence", "bar", "grow"),  # 同样高的窗口，这一格比别的都大：窗口开宽了一倍
     "短写卡死_tokio": ("steps", "tick", "truncate"),  # 最高一级被截掉一截，缺的那段只剩虚线：写到 MAX_RW_COUNT 停住，最后 4,096 字节再没等到边沿
+    "宿主事件循环_tokio": ("steps", "tick", "missing"),  # 台阶上该转 driver 的那一格只剩虚线空位：宿主拿走边沿，下一次 tick 跳过了 driver
+    "长度类型_pypdf": ("hatch", "bar", "gap"),  # 一道检查中间断开：比较那一行只挡住一半，剩下的落进 read() 再报一次错
+    "嵌入CMap_pypdf": ("stack", "tick", "truncate"),  # 叠起来的段里，后面那段被截到只剩虚线：缺 endcodespacerange，bfchar 段被吞掉
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----

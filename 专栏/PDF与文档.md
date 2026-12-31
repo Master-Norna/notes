@@ -2,13 +2,37 @@
 
 # PDF 与文档
 
-pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的八条审查判据。
+pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的十条审查判据。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
 </div>
 
 <table>
+<tr>
+<td width="88" align="center" valign="top"><a href="../长度类型_pypdf/pypdf_长度非整数_中文版.md"><img src="../长度类型_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[pypdf 的 `/Length` 不是整数：比较与 `read()` 各报一次 TypeError](../长度类型_pypdf/pypdf_长度非整数_中文版.md)**
+
+非整数 `/Length` 在 base 的比较行与 `read()` 行各抛一次 `TypeError`；`not isinstance(length, int)` 回退到 `endstream`，strict 抛 `PdfStreamError("Stream length is not an integer")`，12-31 合并 `4fcd75e0`。
+
+<sub>2026-12-31 · [English](../长度类型_pypdf/pypdf_Non_Integer_Length_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../嵌入CMap_pypdf/pypdf_嵌入CMap解析_中文版.md"><img src="../嵌入CMap_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[pypdf 嵌入 CMap：codespace 有值，mappings 却是空的](../嵌入CMap_pypdf/pypdf_嵌入CMap解析_中文版.md)**
+
+cidrange/cidchar 不在这一步（语法范围），缺 `endcodespacerange` 吞掉 bfchar 段是状态机缺陷（`8d46681` 修）；`_parse_encoding` 未接线，#4379 仍 OPEN。
+
+<sub>2026-12-31 · [English](../嵌入CMap_pypdf/pypdf_Embedded_CMap_EN.md)</sub>
+
+</td>
+</tr>
 <tr>
 <td width="88" align="center" valign="top"><a href="../多解一次_pypdf/pypdf_多解一次引用_中文版.md"><img src="../多解一次_pypdf/assets/icon.svg" width="64"></a></td>
 <td valign="top">
