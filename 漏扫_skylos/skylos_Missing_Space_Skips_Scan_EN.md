@@ -9,7 +9,7 @@ def find(graph, name):
     return graph.query(f"MATCH(p:Person {{name: '{name}'}}) RETURN p")
 ```
 
-Change `MATCH(` to `MATCH (` and the same rule fires — the only difference is one space, and all three Cypher literals in the prefilter list carry it.
+Change `MATCH(` to `MATCH (` and the same rule fires: the only difference is one space, and all three Cypher literals in the prefilter list carry it.
 
 ## The word list at the door
 
@@ -42,7 +42,7 @@ _CYPHER_START = re.compile(
 
 `\s*` takes any amount of whitespace: none, one, two, or a line break. **The list at the door accepts exactly one space; the pattern inside accepts everything.** Two word lists, written independently, one in the prefilter in `danger.py`, one in the regexes in the rule file.
 
-If the prefilter does not match, `scan_python_security_gaps()` is never called. That function holds eight rule IDs: `SKY-D211`, `D212`, `D348`, and `D355` through `D359`. They all go quiet together — not one finding missing, the whole branch skipped.
+If the prefilter does not match, `scan_python_security_gaps()` is never called. That function holds eight rule IDs: `SKY-D211`, `D212`, `D348`, and `D355` through `D359`. They all go quiet together: not one finding missing, the whole branch skipped.
 
 What the prefilter saves is the AST walk: `scan_python_security_gaps()` walks each file once and runs eight groups of checks, and a substring search can turn most files away first. Five of the rules on that branch are HIGH: command arguments built by concatenation (D212), shared temp directories (D348), Jinja with autoescape off (D355), untrusted input selecting a module (D357), Gradio bound to every interface (D358). None of them has anything to do with Cypher, but they ride in the same boat as D211.
 
@@ -68,7 +68,7 @@ The first row is the standard spelling, there for reference.
 
 The last column comes from handing the source straight to `python_security_gaps.scan()`, bypassing the prefilter. All eleven rows say 1: the rule knows every spelling. The only variable is the door.
 
-Whether you get missed also depends on what else the file mentions. A service that only queries a graph imports the neo4j driver and none of `requests`, `subprocess`, and the rest, so the whole file looks like nothing to the prefilter. Add one line `import requests` to such a file and the parent lets it through at once — not because of the Cypher, because of `requests`.
+Whether you get missed also depends on what else the file mentions. A service that only queries a graph imports the neo4j driver and none of `requests`, `subprocess`, and the rest, so the whole file looks like nothing to the prefilter. Add one line `import requests` to such a file and the parent lets it through at once: not because of the Cypher, because of `requests`.
 
 ## Handing the word list back to the rule
 
@@ -101,7 +101,7 @@ This is the recurring flaw of coarse-filter-then-fine-check: the coarse filter w
 
 ## Two holes in the first hint
 
-The first version anchored the hint on an opening quote, and the comment says why: `require a string quote first, so ordinary code such as re.match(pattern) or create(...) does not start the scan`. The direction was right — `re.match(` should not start a scan — and the price was every spelling not sitting directly behind a quote:
+The first version anchored the hint on an opening quote, and the comment says why: `require a string quote first, so ordinary code such as re.match(pattern) or create(...) does not start the scan`. The direction was right (`re.match(` should not start a scan), and the price was every spelling not sitting directly behind a quote:
 
 ```python
 ["']{1,3}\s*[^"'\n]*\b(?:MATCH|MERGE|CREATE)\s*\(
@@ -157,13 +157,13 @@ Static Analysis Results · 2 files analysed
 Found 2 issues: security 2.
 ```
 
-5.6.0 reports nothing. I had read both word lists before running the three versions, and the numbers agree: `SKY-D211` appears 0 times in 5.6.0's `python_security_gaps.py`, so the spaced spelling is not blocked by the prefilter — the rule has not arrived yet. The two findings in 5.7.0 and 5.9.0 land on `cypher_nospace.py:5` and `cypher_space.py:5`, both as `SKY-D211` — `cypher_nospace.py:5` is the one #1228 added. The file mentions none of `requests`, `subprocess`, and the rest, so none of the old literals hits, and 5.7.0 still reports D211 on it: the prefilter lets pure Cypher files through too.
+5.6.0 reports nothing. I had read both word lists before running the three versions, and the numbers agree: `SKY-D211` appears 0 times in 5.6.0's `python_security_gaps.py`, so the spaced spelling is not blocked by the prefilter: the rule has not arrived yet. The two findings in 5.7.0 and 5.9.0 land on `cypher_nospace.py:5` and `cypher_space.py:5`, both as `SKY-D211`; `cypher_nospace.py:5` is the one #1228 added. The file mentions none of `requests`, `subprocess`, and the rest, so none of the old literals hits, and 5.7.0 still reports D211 on it: the prefilter lets pure Cypher files through too.
 
 ## Which versions carry it
 
-- 5.6.0 (released 2026-11-11) and everything before it: `python_security_gaps.py` has no `SKY-D211`, and the prefilter has none of the three Cypher literals — in the three-release comparison above, 5.6.0 reports 0 findings for both spellings.
+- 5.6.0 (released 2026-11-11) and everything before it: `python_security_gaps.py` has no `SKY-D211`, and the prefilter has none of the three Cypher literals; in the three-release comparison above, 5.6.0 reports 0 findings for both spellings.
 - #1227 and #1228 both landed on 2026-11-13, less than eight hours apart. 5.7.0 (2026-11-19) is the first release carrying both, and from it on the prefilter and the rule agree; the latest now is 5.9.0 (2026-12-01).
-- The window carrying #1227 alone exists on `main` from 11-13 06:37 until #1228 merged, and never entered a release — 5.6.0 predates it, 5.7.0 already carries the fix.
+- The window carrying #1227 alone exists on `main` from 11-13 06:37 until #1228 merged, and never entered a release; 5.6.0 predates it, 5.7.0 already carries the fix.
 - What the window skipped is the eight rule IDs of `scan_python_security_gaps()`, five of them HIGH. The scan does not fail, the exit code is unchanged; that one branch simply produces nothing.
 
 To tell whether a tree is in this window, look at the prefilter tuple in `skylos/rules/danger/danger.py`: `"match ("` alongside the thirteen general words and no `mentions_graph_query` is the shape between #1227 and #1228. The 5.6.0 tuple has no `"match ("`, and from 5.7.0 on it is `mentions_graph_query`. Unpacked and counted per file, all three wheels: 5.6.0 reads 0 `mentions_graph_query` and 0 `"match ("` in `danger.py`, 0 `SKY-D211` in `python_security_gaps.py`; 5.7.0 and 5.9.0 read 2, 0 and 1 for the same three counts.

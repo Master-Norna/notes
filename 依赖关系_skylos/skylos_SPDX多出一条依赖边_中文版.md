@@ -50,11 +50,11 @@ def _is_direct(occurrence: dict) -> bool:
     )
 ```
 
-三个条件取或。前两个各有分工：`dependency_kind == "direct"` 认直接声明，`"lockfile_version" not in occurrence` 认没有锁文件的清单条目——`requirements.txt` 里写死版本的那种，没有图可走，只能按声明算。第三个把 `roots` 非空也算直接，而在 yarn 收集器里，这个字段对每一个被遍历到的包都非空。
+三个条件取或。前两个各有分工：`dependency_kind == "direct"` 认直接声明，`"lockfile_version" not in occurrence` 认没有锁文件的清单条目：`requirements.txt` 里写死版本的那种，没有图可走，只能按声明算。第三个把 `roots` 非空也算直接，而在 yarn 收集器里，这个字段对每一个被遍历到的包都非空。
 
 `child` 于是进了 `direct` 集合，`_relationships()` 给它挂上一条从根发出的边；而 `parent -> child` 那条本来就由 `_graph()` 产生，一真一假叠在一起。
 
-两条边指向的 `SPDXID` 由 purl 算出来：`_package_id()` 把 `pkg:npm/child@2.0.0` 里的不安全字符换掉，再拼上 purl 的 sha256 前十位。同一个包在任何一次导出里都是同一个 ID，`SPDXRef-Package-npm-child-2.0.0-4c33f08f2a` 里的后缀就是那个摘要——所以拿两份文档 diff，多出来的边一眼能看出来，不用先解析包名。
+两条边指向的 `SPDXID` 由 purl 算出来：`_package_id()` 把 `pkg:npm/child@2.0.0` 里的不安全字符换掉，再拼上 purl 的 sha256 前十位。同一个包在任何一次导出里都是同一个 ID，`SPDXRef-Package-npm-child-2.0.0-4c33f08f2a` 里的后缀就是那个摘要：所以拿两份文档 diff，多出来的边一眼能看出来，不用先解析包名。
 
 ## 三组对照
 
@@ -66,7 +66,7 @@ def _is_direct(occurrence: dict) -> bool:
 | `also_direct` | `parent -> child`、`root -> child`、`root -> parent` | `parent -> child`、`root -> child`、`root -> parent` |
 | `incomplete_graph` | `root -> child`、`root -> parent` | `root -> parent`、`root .. child (OTHER)` |
 
-第一组是症状：修前多一条 `root -> child`，修后只剩 `parent -> child`。第二组把 `child` 也写进 `app` 的 dependencies，两版的边完全相同——真声明本来就该有那条边。第三组见下一节。
+第一组是症状：修前多一条 `root -> child`，修后只剩 `parent -> child`。第二组把 `child` 也写进 `app` 的 dependencies，两版的边完全相同：真声明本来就该有那条边。第三组见下一节。
 
 上游的回归测试是同一份夹具配一个参数（`child_is_direct`）跑两遍，断言两边都只有 `root -> parent` 与 `parent -> child`，声明了才多一条根边。本文的工程把这两组照搬，另加一组把图标成不完整。
 
@@ -90,7 +90,7 @@ def _is_direct(occurrence: dict) -> bool:
  "comment": "Recorded in the inventory; dependency path from the root was not recorded."}
 ```
 
-「清单里记了它，但从根出发的路径没记下来」——这句话是实情，比「根依赖它」准确。
+这句话是实情，比「根依赖它」准确：「清单里记了它，但从根出发的路径没记下来」。
 
 `_graph()` 这边也有同样的取舍：缺节点算「依赖未知」，不写成「没有依赖」；只有锁定记录、且图标记为完整时，才发包与包之间的边。图不完整时它返回空列表，一条包边都不发，宁可少说。
 
@@ -98,11 +98,11 @@ def _is_direct(occurrence: dict) -> bool:
 
 ## 哪些 lockfile 会碰到
 
-不是每个收集器都给 `dependency_roots` 填值。cargo、composer、gemfile、gradle、nuget、pipfile、poetry、pubspec 的实现里，这个字段固定写 `[]`，删掉那一支对它们没有任何影响。npm 只在包被直接声明时才写 `roots`（`npm_lockfile.py:514`），这类包本来就靠 `kind` 判成直接。会给可达但未声明的包也记上根的，是 yarn、pnpm、uv 三条——也只有这三条会多出那条边。
+不是每个收集器都给 `dependency_roots` 填值。cargo、composer、gemfile、gradle、nuget、pipfile、poetry、pubspec 的实现里，这个字段固定写 `[]`，删掉那一支对它们没有任何影响。npm 只在包被直接声明时才写 `roots`（`npm_lockfile.py:514`），这类包本来就靠 `kind` 判成直接。会给可达但未声明的包也记上根的，是 yarn、pnpm、uv 三条：也只有这三条会多出那条边。
 
 CycloneDX 不走这段代码。`roots` 作为 occurrence 属性仍写进 CycloneDX 的 `properties`，信息没丢，只是不再当作「直接声明」的证据。
 
-PR 里另有一段验证记录，是作者机器上的数：`test_licenses.py`、`test_sbom.py`、`test_sbom_lockfiles.py` 三个文件 144 passed；新增的两条参数化用例套在旧判断上 1 failed / 1 passed，失败的那条正是多出来的根边；扩到 12 个文件的 SBOM、许可证与 lockfile 选择集，642 passed、1 skipped、6 deselected——被 deselect 的六条要建符号链接，Windows 上 `WinError 1314` 建不了。本文的三组只覆盖导出这一段，不重复那批数字。
+PR 里另有一段验证记录，是作者机器上的数：`test_licenses.py`、`test_sbom.py`、`test_sbom_lockfiles.py` 三个文件 144 passed；新增的两条参数化用例套在旧判断上 1 failed / 1 passed，失败的那条正是多出来的根边；扩到 12 个文件的 SBOM、许可证与 lockfile 选择集，642 passed、1 skipped、6 deselected：被 deselect 的六条要建符号链接，Windows 上 `WinError 1314` 建不了。本文的三组只覆盖导出这一段，不重复那批数字。
 
 ## 复现
 

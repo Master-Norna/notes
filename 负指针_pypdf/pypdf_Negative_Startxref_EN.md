@@ -8,7 +8,7 @@ ValueError: negative seek value -257
 
 The file says −256. The message says −257. That missing 1 is not a typo; it points at the line that touches the value first.
 
-The number after `startxref` is a byte offset to the xref table. [§7.5.5 of ISO 32000-1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf) calls it "the byte offset in the decoded stream from the beginning of the file to the beginning of the xref keyword in the last cross-reference section" — offsets are measured from the file header, so a negative one has nowhere to land. The sample below is 431 bytes: the xref table starts at 256, and the `startxref` keyword itself sits at 411. pypdf does not seek straight to that offset. It steps back one byte first, to see whether the table is preceded by whitespace. 256 becomes 255, still inside the file. −256 becomes −257, which is 257 bytes before the first byte.
+The number after `startxref` is a byte offset to the xref table. [§7.5.5 of ISO 32000-1](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf) calls it "the byte offset in the decoded stream from the beginning of the file to the beginning of the xref keyword in the last cross-reference section". Offsets are measured from the file header, so a negative one has nowhere to land. The sample below is 431 bytes: the xref table starts at 256, and the `startxref` keyword itself sits at 411. pypdf does not seek straight to that offset. It steps back one byte first, to see whether the table is preceded by whitespace. 256 becomes 255, still inside the file. −256 becomes −257, which is 257 bytes before the first byte.
 
 ![Two landing points for the same read, and the three places the one value flows to](assets/startxref-map.png)
 
@@ -20,7 +20,7 @@ The number after `startxref` is a byte offset to the xref table. [§7.5.5 of ISO
 - [`_read_xref_tables_and_trailers()`](https://github.com/py-pdf/pypdf/blob/b78c2aa5301ee4fb1ee024b9838923945ab357b6/pypdf/_reader.py#L1090) runs `stream.seek(startxref)` to actually read the table;
 - the writer, on an incremental update, copies `self._startxref` into the trailer's [`/Prev`](https://github.com/py-pdf/pypdf/blob/91a73b5e8e9701efdad26b865964c2a53cb110b3/pypdf/_writer.py#L1519-L1520).
 
-`int(b"-256")` is perfectly valid. `seek(-256)` is a valid Python call too — it just puts the position outside the file. So the first `seek()` raises `ValueError` at −257; get past it and the second raises the same error at −256. The third destination is further along: a file that cannot be read never reaches the writer, but as long as `self._startxref` is negative, the `/Prev` it writes out will be the same number — and `/Prev` in the spec (Table 15) is likewise "the byte offset in the decoded stream from the beginning of the file to the beginning of the previous cross-reference section".
+`int(b"-256")` is perfectly valid. `seek(-256)` is a valid Python call too; it just puts the position outside the file. So the first `seek()` raises `ValueError` at −257; get past it and the second raises the same error at −256. The third destination is further along: a file that cannot be read never reaches the writer, but as long as `self._startxref` is negative, the `/Prev` it writes out will be the same number; and `/Prev` in the spec (Table 15) is likewise "the byte offset in the decoded stream from the beginning of the file to the beginning of the previous cross-reference section".
 
 ## The 2025 guard stopped zero
 
@@ -35,7 +35,7 @@ if startxref == 0:
     return 4
 ```
 
-Zero was stopped. Negative numbers were not. `return 4` means "this xref is broken", and the caller rebuilds the table — which is why a zero pointer still yields one page.
+Zero was stopped. Negative numbers were not. `return 4` means "this xref is broken", and the caller rebuilds the table, which is why a zero pointer still yields one page.
 
 **That gate sits at one of the three destinations, and it recognises one value.**
 
@@ -83,7 +83,7 @@ The reproduction keeps two complete pypdf source trees at fixed commits side by 
 | `0`, strict | `PdfReadError: Broken xref table`, no warning | same |
 | `/Prev -1` in the trailer | `ValueError: negative seek value -1` | same |
 
-The `0` rows are the control group: they show the pre-fix tree already contains #3157, so the failure is specific to negative numbers. The two strict rows behave identically — a broken file still fails, but with pypdf's own exception, the same one a zero pointer gets.
+The `0` rows are the control group: they show the pre-fix tree already contains #3157, so the failure is specific to negative numbers. The two strict rows behave identically: a broken file still fails, but with pypdf's own exception, the same one a zero pointer gets.
 
 The last row is the boundary. `/Prev` in the trailer is a separate offset from the pointer at the end of the file, and the normalisation never reaches it: splice `/Prev -1` into the trailer and both versions raise `ValueError: negative seek value -1`. This patch closes one entrance; the same disease on the `/Prev` chain is a different job.
 
@@ -129,17 +129,17 @@ prev-negative.pdf    startxref 256: inside file, starts 'xref 0 5 000'; /Prev -1
 zero.pdf             startxref 0: zero, points at byte 0
 ```
 
-It reads only the end of the file and looks at two numbers, `startxref` and `/Prev`. A positive number landing inside the file does not mean it points at the right place — it may point into the middle of an object. It answers "could this number point into the file", not "is this PDF valid". The fixed pypdf treats a negative end pointer as zero and rebuilds the xref in non-strict mode; whether to repair the file itself is a separate decision.
+It reads only the end of the file and looks at two numbers, `startxref` and `/Prev`. A positive number landing inside the file does not mean it points at the right place; it may point into the middle of an object. It answers "could this number point into the file", not "is this PDF valid". The fixed pypdf treats a negative end pointer as zero and rebuilds the xref in non-strict mode; whether to repair the file itself is a separate decision.
 
-No real file with a non-zero negative pointer appears in the public record. Both real reports — `bible.pdf` in #3151 and the capture export in #1791 — had a pointer of 0. Which software writes negative numbers, we have no sample, so we won't guess; what is certain is how it gets read: it sits at the end of the file as decimal text, and `int()` takes it as given.
+No real file with a non-zero negative pointer appears in the public record. Both real reports (`bible.pdf` in #3151 and the capture export in #1791) had a pointer of 0. Which software writes negative numbers, we have no sample, so we won't guess; what is certain is how it gets read: it sits at the end of the file as decimal text, and `int()` takes it as given.
 
 ## Blast radius: the exception type matters more than the number
 
-A service that feeds PDFs to a parser in bulk — search indexing, archiving, batch text extraction — is worst served by this kind of error: what comes out is not the library's own exception, so neither retry nor skip can catch it. pypdf's documentation lists [`PyPdfError`](https://pypdf.readthedocs.io/en/stable/user/suppress-warnings.html#exceptions) as the base class to catch "when you want to be more specific". `PdfReadError` is its subclass; `ValueError` is not. So `except PdfReadError` does not catch this error, and `except Exception` swallows every other error with it — the script in #1791 sits exactly between the two.
+A service that feeds PDFs to a parser in bulk (search indexing, archiving, batch text extraction) is worst served by this kind of error: what comes out is not the library's own exception, so neither retry nor skip can catch it. pypdf's documentation lists [`PyPdfError`](https://pypdf.readthedocs.io/en/stable/user/suppress-warnings.html#exceptions) as the base class to catch "when you want to be more specific". `PdfReadError` is its subclass; `ValueError` is not. So `except PdfReadError` does not catch this error, and `except Exception` swallows every other error with it; the script in #1791 sits exactly between the two.
 
 `strict=False` doesn't help either. Strict only decides, inside `read()`, whether to repair or to raise a pypdf exception, while the crash happens earlier, in the `seek()` inside `_get_xref_issues()`.
 
-After the fix, non-strict reads back one page with three warnings, and strict raises `PdfReadError: Broken xref table` — the same as the zero path, row for row.
+After the fix, non-strict reads back one page with three warnings, and strict raises `PdfReadError: Broken xref table`, the same as the zero path, row for row.
 
 Negative numbers reaching `seek()` is not confined to this one place. [#4224](https://github.com/py-pdf/pypdf/pull/4224), merged in October 2026, handles negative `/N`, `/First` and negative entry offsets inside object streams, with the same `ValueError: negative seek value` symptom; it raises `PdfReadError` in strict mode and warns and skips that section otherwise. **The same exception showing up elsewhere does not mean this patch fixed it.**
 

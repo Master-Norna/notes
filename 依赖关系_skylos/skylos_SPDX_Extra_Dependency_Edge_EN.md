@@ -50,7 +50,7 @@ def _is_direct(occurrence: dict) -> bool:
     )
 ```
 
-Three conditions or-ed together. The first two have their jobs: `dependency_kind == "direct"` recognises a direct declaration, and `"lockfile_version" not in occurrence` recognises a manifest entry without a lockfile — the kind of `requirements.txt` that pins versions by hand, where there is no graph to walk and a declaration is all there is. The third treats a non-empty `roots` as direct too, and in the Yarn collector that field is non-empty for every package the walk touches.
+Three conditions or-ed together. The first two have their jobs: `dependency_kind == "direct"` recognises a direct declaration, and `"lockfile_version" not in occurrence` recognises a manifest entry without a lockfile (the kind of `requirements.txt` that pins versions by hand, where there is no graph to walk and a declaration is all there is). The third treats a non-empty `roots` as direct too, and in the Yarn collector that field is non-empty for every package the walk touches.
 
 So `child` lands in the `direct` set, `_relationships()` hangs a root edge on it, and the `parent -> child` edge that `_graph()` produces anyway sits next to it: one real, one invented.
 
@@ -66,7 +66,7 @@ The demo takes the Yarn fixture from the upstream tests as is (`_berry()` in [`t
 | `also_direct` | `parent -> child`, `root -> child`, `root -> parent` | `parent -> child`, `root -> child`, `root -> parent` |
 | `incomplete_graph` | `root -> child`, `root -> parent` | `root -> parent`, `root .. child (OTHER)` |
 
-The first is the symptom: one extra `root -> child` before the fix, only `parent -> child` after. The second also lists `child` in `app`'s dependencies, and both versions produce identical edges — a real declaration deserves that edge. The third is the next section.
+The first is the symptom: one extra `root -> child` before the fix, only `parent -> child` after. The second also lists `child` in `app`'s dependencies, and both versions produce identical edges: a real declaration deserves that edge. The third is the next section.
 
 The upstream regression test is the same fixture with one parameter (`child_is_direct`) run twice, asserting that both runs have only `root -> parent` and `parent -> child`, and that only the declared case gains a root edge. The project here copies those two and adds one more that marks the graph incomplete.
 
@@ -90,19 +90,19 @@ The third comparison marks the recorded graph as incomplete (`receipt["complete"
  "comment": "Recorded in the inventory; dependency path from the root was not recorded."}
 ```
 
-"Recorded in the inventory, but the path from the root was not recorded" — that is the truth, more accurate than "the root depends on it".
+"Recorded in the inventory, but the path from the root was not recorded": that is the truth, more accurate than "the root depends on it".
 
 `_graph()` makes the same trade elsewhere: a missing node counts as "dependency unknown" rather than "no dependencies", and package-to-package edges are emitted only when there is a locked record and the graph is marked complete. With an incomplete graph it returns nothing at all, one package edge short rather than one too many.
 
-`--strict` cannot reach this. Its meaning is "exit 2 if the inventory is incomplete": `requirements.txt` without pins, a lockfile that will not parse. This inventory was complete, the command exited 0, and what was wrong was the relationship itself — completeness checking and relationship correctness are two different things.
+`--strict` cannot reach this. Its meaning is "exit 2 if the inventory is incomplete": `requirements.txt` without pins, a lockfile that will not parse. This inventory was complete, the command exited 0, and what was wrong was the relationship itself: completeness checking and relationship correctness are two different things.
 
 ## Which lockfiles are affected
 
-Not every collector fills in `dependency_roots`. The implementations for cargo, composer, gemfile, gradle, nuget, pipfile, poetry and pubspec write `[]` there unconditionally, so removing that clause changes nothing for them. npm writes `roots` only when a package is declared directly (`npm_lockfile.py:514`), and those packages were already counted direct through `kind`. The collectors that also record a root for reachable-but-undeclared packages are yarn, pnpm and uv — and those three are also the only ones that produced the extra edge.
+Not every collector fills in `dependency_roots`. The implementations for cargo, composer, gemfile, gradle, nuget, pipfile, poetry and pubspec write `[]` there unconditionally, so removing that clause changes nothing for them. npm writes `roots` only when a package is declared directly (`npm_lockfile.py:514`), and those packages were already counted direct through `kind`. The collectors that also record a root for reachable-but-undeclared packages are yarn, pnpm and uv, and those three are also the only ones that produced the extra edge.
 
 CycloneDX does not go through this code. `roots` still travels into CycloneDX as an occurrence property, so the information is not lost; it just stops counting as evidence of a direct declaration.
 
-The PR carries another verification record, numbers from the author's machine: 144 passed across `test_licenses.py`, `test_sbom.py` and `test_sbom_lockfiles.py`; the two new parameterised cases against the old check give 1 failed / 1 passed, and the failure is exactly the extra root edge; widening to 12 files covering SBOM, licences and lockfile selection gives 642 passed, 1 skipped, 6 deselected — the six deselected ones need symlinks, and Windows refuses with `WinError 1314`. The three comparisons here cover only the export, and do not repeat those numbers.
+The PR carries another verification record, numbers from the author's machine: 144 passed across `test_licenses.py`, `test_sbom.py` and `test_sbom_lockfiles.py`; the two new parameterised cases against the old check give 1 failed / 1 passed, and the failure is exactly the extra root edge; widening to 12 files covering SBOM, licences and lockfile selection gives 642 passed, 1 skipped, 6 deselected. The six deselected ones need symlinks, and Windows refuses with `WinError 1314`. The three comparisons here cover only the export, and do not repeat those numbers.
 
 ## Reproducing
 

@@ -8,7 +8,7 @@ sendto(..., 2147483648, MSG_NOSIGNAL, ...) = 2147479552
 
 2,147,479,552 = `INT_MAX & PAGE_MASK`，x86_64 4 KiB 页下的 `MAX_RW_COUNT`。内核这一刀截掉 4,096 字节；对端收到的是 2,147,479,552 字节，剩下的 4,096 字节在这 8 秒里没有第二次 `sendto`。
 
-tokio 的 `poll_write` 在看到短写之后清掉了写就绪——那是 #4970 在 2022 年加的省系统调用优化，把短写当作「缓冲满」的证据。可这一次短写不是缓冲满：内核在拷贝之前就把长度钳住了，发送缓冲从头到尾有空。这种短写不会置 `SOCK_NOSPACE`；对端读走数据、ACK 回来时，`tcp_check_space` 看一眼没置位的 `SOCK_NOSPACE` 就返回，不会有 `EPOLLOUT` 边沿。EPOLLET 之下，等待者永远醒不过来。
+tokio 的 `poll_write` 在看到短写之后清掉了写就绪：那是 #4970 在 2022 年加的省系统调用优化，把短写当作「缓冲满」的证据。可这一次短写不是缓冲满：内核在拷贝之前就把长度钳住了，发送缓冲从头到尾有空。这种短写不会置 `SOCK_NOSPACE`；对端读走数据、ACK 回来时，`tcp_check_space` 看一眼没置位的 `SOCK_NOSPACE` 就返回，不会有 `EPOLLOUT` 边沿。EPOLLET 之下，等待者永远醒不过来。
 
 2026 年 12 月 19 日，写侧 #8924 与读侧 #8931 合入 tokio，同一天关闭了 #8923 与 #8928。改法是给这条优化加一个 1 GiB 阈值：一次读写返回的字节数不到 1 GiB，照旧「短写即满、短读即空」；到了 1 GiB 及以上，保留就绪。
 
@@ -37,7 +37,7 @@ RECV=2147479552 (want 2147483648)
 
 strace 里就一条大 sendto，8 秒内没有下一条；同一份 trace 里能看到 mio 注册的 `epoll_ctl(... {events=EPOLLIN|EPOLLOUT|EPOLLRDHUP|EPOLLET, ...})`。打上 #8924 初版（无条件删掉清就绪）的树 1.42 秒写完；把单次写钳到 1 GiB 的 Option 1 是两条 1 GiB 的 sendto，1.37 秒。
 
-这不是「超过 2 GiB 就卡」。另外两个配置里同一程序都正常写完了：默认 `tcp_wmem`（max 4 MiB）2.37 秒完成，sendto 是 3.5–4.1 MiB 的分片；issue 里作者用的 `tcp_wmem` 上限 1 GiB，我们跑了两次，首次 sendto 分别是 1,929,086,416 与 2,129,462,104，都没到钳制量，也就没有卡。要稳定复现，得让发送缓冲大到能在一次调用里装下 `MAX_RW_COUNT` 左右的量——在这台机上是把 `tcp_wmem` 拉到 `INT_MAX`。准确的界跟 skb 的 truesize 记账有关，不是一条干净的线；能确认的是这个配置下停滞稳定出现。
+这不是「超过 2 GiB 就卡」。另外两个配置里同一程序都正常写完了：默认 `tcp_wmem`（max 4 MiB）2.37 秒完成，sendto 是 3.5–4.1 MiB 的分片；issue 里作者用的 `tcp_wmem` 上限 1 GiB，我们跑了两次，首次 sendto 分别是 1,929,086,416 与 2,129,462,104，都没到钳制量，也就没有卡。要稳定复现，得让发送缓冲大到能在一次调用里装下 `MAX_RW_COUNT` 左右的量：在这台机上是把 `tcp_wmem` 拉到 `INT_MAX`。准确的界跟 skb 的 truesize 记账有关，不是一条干净的线；能确认的是这个配置下停滞稳定出现。
 
 ## 二、短写之后，谁负责叫醒
 
@@ -85,7 +85,7 @@ void tcp_check_space(struct sock *sk)
 
 ## 三、读的方向：短读不等于读空
 
-`PollEvented::poll_read_inner` 里是同一条推断，条件写作 `short_read_means_drained && 0 < n && n < len`（合并前的 [poll_evented.rs:246-248](https://github.com/tokio-rs/tokio/blob/c0187b1b035d88c25f42d1fc3e60011791ad8196/tokio/src/io/poll_evented.rs#L246-L248)）。`poll_read` 传 true；`poll_read_pipe` 传 false——后者是 #8593 给 packet 模式管道开的例外（#7051）：一次 read 只返回一个包，短读不代表读空。
+`PollEvented::poll_read_inner` 里是同一条推断，条件写作 `short_read_means_drained && 0 < n && n < len`（合并前的 [poll_evented.rs:246-248](https://github.com/tokio-rs/tokio/blob/c0187b1b035d88c25f42d1fc3e60011791ad8196/tokio/src/io/poll_evented.rs#L246-L248)）。`poll_read` 传 true；`poll_read_pipe` 传 false：后者是 #8593 给 packet 模式管道开的例外（#7051）：一次 read 只返回一个包，短读不代表读空。
 
 socket 的读侧没有这层例外。同一个口子换到读这边，要先让接收队列超过 `MAX_RW_COUNT`。UDS 没有 TCP 的窗口，做得到。WSL2 上把 `rmem_max` / `wmem_max` 抬到 2e9，`SO_RCVBUF` / `SO_SNDBUF` 设到生效值 2,147,483,640：写端连着塞 40 × 64 MiB（2.5 GiB）之后彻底安静，读端拿一个 2 GiB 的缓冲读：
 
@@ -96,7 +96,7 @@ socket 的读侧没有这层例外。同一个口子换到读这边，要先让�
 | base，禁用短读清就绪 | 2147479552 | 536875008 RECOVERED |
 | TCP，base | 855521840 | 249056 RECOVERED |
 
-「写端 shutdown」那行是旁证：写端在 read1 之后 shutdown，hangup 边沿（UDS 的关闭没有 TCP 那种 FIN，内核给的是 EPOLLRDHUP / EPOLLHUP）把滞留的 536,875,008 字节放了出来——它正好是 2.5 GiB − MAX_RW_COUNT，说明数据一直排在队列里，只是没有新的 EPOLLIN 边沿。「禁用短读清就绪」那行是根因确认：把 `poll_read` 那处的 `true` 改成 `false`（等同 `poll_read_pipe` 的既有行为），read2 立刻读回同样的 536,875,008 字节。#8924 与 Option 1 都不覆盖读侧：这两个树上的 `read_uds` 一样停在 read2。
+「写端 shutdown」那行是旁证：写端在 read1 之后 shutdown，hangup 边沿（UDS 的关闭没有 TCP 那种 FIN，内核给的是 EPOLLRDHUP / EPOLLHUP）把滞留的 536,875,008 字节放了出来：它正好是 2.5 GiB − MAX_RW_COUNT，说明数据一直排在队列里，只是没有新的 EPOLLIN 边沿。「禁用短读清就绪」那行是根因确认：把 `poll_read` 那处的 `true` 改成 `false`（等同 `poll_read_pipe` 的既有行为），read2 立刻读回同样的 536,875,008 字节。#8924 与 Option 1 都不覆盖读侧：这两个树上的 `read_uds` 一样停在 read2。
 
 TCP 的读侧没有复现。窗口缩放最多 14 位，最大广告窗口 `65535 << 14` ≈ 1.07 GiB，比 `MAX_RW_COUNT` 小；上表最后一行拿 2 GiB 的缓冲去读 TCP，read1 只有 855,521,840 字节，read2 返回 249,056 字节，整个过程 2.62 秒跑完。
 
@@ -104,7 +104,7 @@ UDS 的写侧也不卡：`unix_write_space` 看的是 `unix_writable()`（`(wmem
 
 ## 四、合进去的阈值：1 GiB 以下才清
 
-两条修法是一条思路。读侧 #8931（ThanhNguyxn07）先把条件写成 `0 < n && n < len && n < 1 << 30`：低于 1 GiB 的短读撞不上内核的上限，照旧清就绪；1 GiB 及以上保留。Darksonn 在 review 里让作者去掉原来的 Linux/Android `cfg`，让这条界限对所有平台生效——macOS 的 std 把单次读钳到 `c_int::MAX`，FreeBSD 钳到 `INT_MAX`，也一样会截断。
+两条修法是一条思路。读侧 #8931（ThanhNguyxn07）先把条件写成 `0 < n && n < len && n < 1 << 30`：低于 1 GiB 的短读撞不上内核的上限，照旧清就绪；1 GiB 及以上保留。Darksonn 在 review 里让作者去掉原来的 Linux/Android `cfg`，让这条界限对所有平台生效：macOS 的 std 把单次读钳到 `c_int::MAX`，FreeBSD 钳到 `INT_MAX`，也一样会截断。
 
 写侧 #8924（go-bai）最初是无条件删掉短写清就绪，也就是 issue 里的 Option 2。Darksonn 的回复是这条优化对普通写很重要，不想无条件删，可以只在写超过一个很大的阈值（比如 1 GiB）时跳过清就绪；随后推了一个提交，把写侧也改成同一个判断（[合并版 poll_evented.rs:325-329](https://github.com/tokio-rs/tokio/blob/f0ca88f57a880db215b71870ac7e488f52c27967/tokio/src/io/poll_evented.rs#L325-L329)）：
 

@@ -40,16 +40,16 @@ Beta 和 Alpha 同 tag、同深度、同父级，结构预筛已经把它圈了�
 
 前两行都有分数可算。第三行没有：参考没有属性，就没有「键」可以拿去和候选的 `class="sale"` 比较，`checks` 停在 0。
 
-**`checks == 0` 不是「不相似」，是「没有可比的属性」。** 旧代码把它直接判死，绕过了阈值。于是 0 阈值下出现一个分裂：有属性但完全不相似的候选能过（分数 0，`0 >= 0` 为真），没有属性可比的候选反而过不了。这不是阈值的语义，是哨兵值的语义。
+**`checks == 0` 说的是「没有可比的属性」，不是「不相似」。** 旧代码把它直接判死，绕过了阈值。于是 0 阈值下出现一个分裂：有属性但完全不相似的候选能过（分数 0，`0 >= 0` 为真），没有属性可比的候选反而过不了。这属于哨兵值的语义，跟阈值无关。
 
 ## 谁踩得到：四个条件同时成立
 
-- 阈值真的传了 0。`find_similar` 的默认值是 `0.2`；库内除测试之外只有两处调它——`benchmarks.py` 和 Scrapy 集成里那段 docstring 示例（[`integrations/scrapy.py:69`](https://github.com/D4Vinci/Scrapling/blob/104294c2d87abe35898327ae788826a3a79887bf/scrapling/integrations/scrapy.py#L69)），都没改阈值。踩到的一定是自己显式写 0 的人。
-- 参考元素没有可比较的属性。`ignore_attributes` 默认是 `("href", "src")`，所以 `<a href="/alpha">Alpha</a>` 这种元素也算「没有属性」——它唯一的属性被忽略了。
+- 阈值真的传了 0。`find_similar` 的默认值是 `0.2`；库内除测试之外只有两处调它：`benchmarks.py` 和 Scrapy 集成里那段 docstring 示例（[`integrations/scrapy.py:69`](https://github.com/D4Vinci/Scrapling/blob/104294c2d87abe35898327ae788826a3a79887bf/scrapling/integrations/scrapy.py#L69)），都没改阈值。踩到的一定是自己显式写 0 的人。
+- 参考元素没有可比较的属性。`ignore_attributes` 默认是 `("href", "src")`，所以 `<a href="/alpha">Alpha</a>` 这种元素也算「没有属性」：它唯一的属性被忽略了。
 - 候选元素有属性。候选也是先减掉忽略列表再比，所以候选身上得有 `class`、`id` 这类留下来的东西。
 - `match_text` 是默认的 `False`。打开文本比较后 `checks` 至少加 1，`if checks` 那一支根本轮不到。
 
-四个条件凑齐的场景不算罕见：导航条里除了当前项，其余链接都只有 `href`（默认被忽略）。拿第一个链接当参考去找同类，当前项带着 `class="active"`，0.2 会把它漏掉；想要「同类链接一个不漏」，就得把阈值写成 0。文档在 [`similarity_threshold` 那一段](https://github.com/D4Vinci/Scrapling/blob/104294c2d87abe35898327ae788826a3a79887bf/scrapling/parser.py#L1041-L1046)自己也说，预筛出来的元素「99% likely to be correct」，属性比较只是最后一道——0 正是「我信任结构」的写法。
+四个条件凑齐的场景不算罕见：导航条里除了当前项，其余链接都只有 `href`（默认被忽略）。拿第一个链接当参考去找同类，当前项带着 `class="active"`，0.2 会把它漏掉；想要「同类链接一个不漏」，就得把阈值写成 0。文档在 [`similarity_threshold` 那一段](https://github.com/D4Vinci/Scrapling/blob/104294c2d87abe35898327ae788826a3a79887bf/scrapling/parser.py#L1041-L1046)自己也说，预筛出来的元素「99% likely to be correct」，属性比较只是最后一道：0 正是「我信任结构」的写法。
 
 ## 前史：`max` 修的是另一个方向
 
@@ -67,7 +67,7 @@ Beta 和 Alpha 同 tag、同深度、同父级，结构预筛已经把它圈了�
 
 不是 `return True`，因为正阈值仍然要排除这类候选：参考没有属性、候选有 `class`，相似度就是 0；阈值 0.2 时 `0 >= 0.2` 为假，Beta 不该出现。只有 0 阈值才放行。这样「没有可比属性」被定义成一个分数（0），而不是一个提前返回的结论；阈值仍然做它该做的判断。
 
-文档里还有一句话：两边都没有属性时是 100% 匹配。那是有分母的那一格——`score += 1; checks += 1`。这次补的是它的反面：分母数不出来的时候，分数是 0，不是「不算」。两句话合起来，属性比较这一段的取值才算闭合。
+文档里还有一句话：两边都没有属性时是 100% 匹配。那是有分母的那一格：`score += 1; checks += 1`。这次补的是它的反面：分母数不出来的时候，分数是 0，不是「不算」。两句话合起来，属性比较这一段的取值才算闭合。
 
 ## 十四行矩阵
 
@@ -110,7 +110,7 @@ after:  0 mismatches
 
 14 行里修前修后不一样的只有两行：`no attrs vs class` 和 `href only vs class` 在阈值 0 时从 `[]` 变成 `['Beta']`。其余 12 行一个字节没变。
 
-最像的那一行反而没变：`class="product"` 对 `class="deal"` 的相似度是 0，分母是 1，`0 >= 0` 在旧代码里也成立，修前就返回 `['Beta']`。**旧代码丢的不是「0 分」，而是「没有分母的 0 分」**——这也解释了 bug 为什么藏得住：绝大多数 0 分路径本来就是对的。
+最像的那一行反而没变：`class="product"` 对 `class="deal"` 的相似度是 0，分母是 1，`0 >= 0` 在旧代码里也成立，修前就返回 `['Beta']`。**旧代码丢的是「没有分母的 0 分」，不是「0 分」**：这也解释了 bug 为什么藏得住：绝大多数 0 分路径本来就是对的。
 
 最后两行是反过来的对照：把 `ignore_attributes` 传成 `()`，`href` 参与比较，`"aaa"` 对 `"zzz"` 同样得 0 分，但因为有分母，修前修后都对。同样是「0 分」，有没有分母，结果分到了两边。
 
@@ -127,8 +127,8 @@ def test_find_similar_zero_threshold_without_reference_attributes(
     """A zero threshold disables attribute filtering even without scored attributes."""
 ```
 
-docstring 那句就是维护者对契约的表述：0 阈值关掉属性过滤，「没有可打分属性」也算在内。两种参考元素正好覆盖正文里的前两条——真的没有属性，和只有 `href`。
+docstring 那句就是维护者对契约的表述：0 阈值关掉属性过滤，「没有可打分属性」也算在内。两种参考元素正好覆盖正文里的前两条：真的没有属性，和只有 `href`。
 
-0 不是「降低门槛」，是「关掉这一步」。关掉之后，剩下的判断只有结构预筛那一层——它在文档里本来就被描述成 99% 靠得住。旧代码在最后一步又替它做了一次决定，依据却是一个哨兵值：分母数不出来，就当不相似。
+0 的意思是「关掉这一步」，不是「降低门槛」。关掉之后，剩下的判断只有结构预筛那一层：它在文档里本来就被描述成 99% 靠得住。旧代码在最后一步又替它做了一次决定，依据却是一个哨兵值：分母数不出来，就当不相似。
 
 上游：`D4Vinci/Scrapling`，[#539](https://github.com/D4Vinci/Scrapling/pull/539)，父提交 [`49eaff11`](https://github.com/D4Vinci/Scrapling/commit/49eaff11da8de7c8067cf048a5dc3e0f95b53715)，合并提交 [`104294c2`](https://github.com/D4Vinci/Scrapling/commit/104294c2d87abe35898327ae788826a3a79887bf)。

@@ -48,7 +48,7 @@ if index is None:
 
 The upside of hanging it on the module is that one module builds one index, shared by every rule. The price is a heavier `module.__dict__` that nobody notices until the module is serialised along with some result.
 
-Every `Definition` in the analysis result carries its AST node, and a node can walk back to the module through `parent` pointers. That chain exists for the rules: from any call node, look upward for the scope. At a process boundary it becomes the entrance to serialisation — pickle a `Definition` and it drags in the whole module through `node.parent`, along with the index hanging on it.
+Every `Definition` in the analysis result carries its AST node, and a node can walk back to the module through `parent` pointers. That chain exists for the rules: from any call node, look upward for the scope. At a process boundary it becomes the entrance to serialisation: pickle a `Definition` and it drags in the whole module through `node.parent`, along with the index hanging on it.
 
 ## The cache holds a local function
 
@@ -80,7 +80,7 @@ AttributeError: Can't get local object '_CallableIndex.flow.<locals>.outer'
 
 `_RandomBindings._flow` has a local `outer` too, and the message changes to `_RandomBindings._flow.<locals>.outer`.
 
-The chain needs three things at once: a `Definition` in the result, a `parent` pointer on `Definition.node`, and an index once attached to the module. Take any one away and you never arrive here, which is why it only shows up on files where a flow was computed inside a function scope — only those leave a closure-valued entry in `flows`.
+The chain needs three things at once: a `Definition` in the result, a `parent` pointer on `Definition.node`, and an index once attached to the module. Take any one away and you never arrive here, which is why it only shows up on files where a flow was computed inside a function scope: only those leave a closure-valued entry in `flows`.
 
 ![The reference chain inside a worker result: parent on the left, merge on the right](assets/pickle-chain.png)
 
@@ -88,9 +88,9 @@ The chain needs three things at once: a `Definition` in the result, a `parent` p
 
 The PR lists three consequences: every affected file is analysed twice, once in a worker and once in the parent; the parent pass runs serially, so with `jobs=2` the other worker sits idle waiting for the parent to free up; and every file gets a WARNING with a full traceback, stretching CI logs.
 
-The result is right every time, and the cost is all in time and logs. Another sample in the PR: 124 standard-library and project files, still failing on 6 of them in the intermediate state where `_CallableIndex` was fixed and `_RandomBindings` was not. The trigger is specific — files with module-level calls, files without danger calls, and files where the danger rules are off all pickle fine; only a result that computed a flow inside a function scope fails to cross.
+The result is right every time, and the cost is all in time and logs. Another sample in the PR: 124 standard-library and project files, still failing on 6 of them in the intermediate state where `_CallableIndex` was fixed and `_RandomBindings` was not. The trigger is specific: files with module-level calls, files without danger calls, and files where the danger rules are off all pickle fine; only a result that computed a flow inside a function scope fails to cross.
 
-`_retry_in_parent` was not written for pickle, so it does not distinguish exception types. Adding an `except AttributeError` or matching on the message would pull pickle failures out separately — but that only turns "compute again" into "report an error", and the file still has no result. To get a result across the boundary, the object itself has to change.
+`_retry_in_parent` was not written for pickle, so it does not distinguish exception types. Adding an `except AttributeError` or matching on the message would pull pickle failures out separately, but that only turns "compute again" into "report an error", and the file still has no result. To get a result across the boundary, the object itself has to change.
 
 Nor is the retry bottomless: if the parent pass fails too, `_retry_in_parent` logs `Parent-process static retry failed` and returns `None`. It is one layer of fallback, not a guarantee.
 
@@ -151,13 +151,13 @@ The full pool numbers come from running `run_proc_file_parallel` with both versi
 | sample | parent retries | merged retries | result |
 | --- | --- | --- | --- |
 | 2 fixture files | 2/2 | 0/2 | both give 8 definitions and 2 findings |
-| first 20 files under `skylos/rules/danger` | 17/20 | 0/20 | — |
+| first 20 files under `skylos/rules/danger` | 17/20 | 0/20 | n/a |
 
 On the same machine, the 20-file group took 23.7 s in the parent and 11.4 s merged. There was other load before and after both runs, so read the gap as an order of magnitude: the same files computed twice is visible in wall time.
 
 ## The cost of the rerun
 
-The 1579 bytes are themselves a reading of this fix: the worker result now carries only the module, and `parents`, `flows`, `watched` and `reads` are all dropped. The cost moves to the receiving side — the first call into `scope`, `flow`, `names` or the like after deserialisation has to rebuild the index from the module. Rebuilding walks the AST, which is what `__init__` does, but it does not re-parse the file; that first call is slower than the ones after it.
+The 1579 bytes are themselves a reading of this fix: the worker result now carries only the module, and `parents`, `flows`, `watched` and `reads` are all dropped. The cost moves to the receiving side: the first call into `scope`, `flow`, `names` or the like after deserialisation has to rebuild the index from the module. Rebuilding walks the AST, which is what `__init__` does, but it does not re-parse the file; that first call is slower than the ones after it.
 
 That `_RandomBindings` needed its own two fields says the pattern is not in one place: a class that hangs on a module and caches closures needs its own `__getstate__`. The upstream CHANGELOG lists this under `scale`, one line.
 
@@ -186,6 +186,6 @@ skylos . 2>&1 | Select-String -SimpleMatch "retrying in parent process" | Measur
 
 A `Count` of 0 means nothing was computed twice in that run; anything above 0 means a batch of files went through a second pass, with the exit code still 0. On the 20-file sample above, the count was 17 for the parent and 0 for the merge.
 
-The fallback keeps the result; it does not keep the count. A worker that cannot compute and a worker that computed but cannot send are two different failures, and one `except Exception` catches both, leaving a single WARNING line — the repeated work is yours to count.
+The fallback keeps the result; it does not keep the count. A worker that cannot compute and a worker that computed but cannot send are two different failures, and one `except Exception` catches both, leaving a single WARNING line; the repeated work is yours to count.
 
 Upstream: `duriantaco/skylos`, [#1200](https://github.com/duriantaco/skylos/pull/1200), parent commit [`c05b6305`](https://github.com/duriantaco/skylos/commit/c05b6305c5fe5167d94d24c95f88c8891052a6a5), merge commit [`a10d85d3`](https://github.com/duriantaco/skylos/commit/a10d85d31fbad2e4ad4c5059c3106c00625880fb).

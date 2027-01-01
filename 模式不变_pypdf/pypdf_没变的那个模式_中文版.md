@@ -22,7 +22,7 @@ font_dictionary = font_resources[font_name]
 
 `DictionaryObject.__getitem__` 会顺手解引用。如果页面没有挂到 reader 上（`page.pdf is None`），而 `/Font` 里是一个悬空的 `IndirectObject`，解引用就落到 `None.get_object()`。
 
-main 上同一句在 `try` 里（`_page.py:2020` 起），`except (AttributeError, TypeError)` 接住，plain 模式降级成 Unknown 字体继续出文本。PR 把解引用挪到 try 外，异常就直接冒出来——**plain 模式也冒**。
+main 上同一句在 `try` 里（`_page.py:2020` 起），`except (AttributeError, TypeError)` 接住，plain 模式降级成 Unknown 字体继续出文本。PR 把解引用挪到 try 外，异常就直接冒出来：**plain 模式也冒**。
 
 `try` 里包的是 `Font.from_font_resource(font_dictionary)`，建不出 Font 就 `continue`，这个条目被跳过。plain 模式读不到字体时用 Unknown 兜底，文本照出，编码不对，所以下面表里那行是乱码。
 
@@ -37,13 +37,13 @@ main 上同一句在 `try` 里（`_page.py:2020` 起），`except (AttributeErro
 
 这个样本是造出来的：正常的 `PdfReader` 出来的页都挂着 reader。但 `create_blank_page()` 是公开 API，建完页、挂上去之前调 `extract_text()`，就落在这个形态里。
 
-真实语料是另一个数。第一轮扫了 174 份、380 页：`resources/` 里 73 份、`pdf_cache` 里 iss2877 那组、JIRA 附件抽 100 份。iss2877 单独列出来，是因为 PR 声称变化只在它那 4 页——那是一份 `/FontDescriptor` 畸形的文件，正好用来对照两边的差异是不是同一处。第二轮扩到 311 份、每份前 50 页，共 1,289 页。两种模式跑 main 与 PR，差异都是 0 页。
+真实语料是另一个数。第一轮扫了 174 份、380 页：`resources/` 里 73 份、`pdf_cache` 里 iss2877 那组、JIRA 附件抽 100 份。iss2877 单独列出来，是因为 PR 声称变化只在它那 4 页：那是一份 `/FontDescriptor` 畸形的文件，正好用来对照两边的差异是不是同一处。第二轮扩到 311 份、每份前 50 页，共 1,289 页。两种模式跑 main 与 PR，差异都是 0 页。
 
-扫法很直接：同一份文件，两棵树各跑 `extract_text()` 与 `extract_text(extraction_mode="layout")`，结果落 JSON，再逐份比。异常也记下来——这一轮所有异常两边相同，所以差异只可能来自文本。
+扫法很直接：同一份文件，两棵树各跑 `extract_text()` 与 `extract_text(extraction_mode="layout")`，结果落 JSON，再逐份比。异常也记下来：这一轮所有异常两边相同，所以差异只可能来自文本。
 
 PR 自己声称扫了 465 份，只有 iss2877 的 4 页变化，也在我这两轮的覆盖里。
 
-所以这条不是用户已经在踩，是 PR 正文的概括对一个公开用法不成立。
+所以这条算不上用户已经在踩的坑，问题出在 PR 正文的概括：它对一个公开用法不成立。
 
 这两句要分开写。**合成可达加真实零命中，结论是「值得提，但不阻塞」**；写成有缺陷会夸大，写成没影响会把那句错话放过去。
 
@@ -56,7 +56,7 @@ PR 自己声称扫了 465 份，只有 iss2877 的 4 页变化，也在我这两
 | `null`，父页有 `/F1` | `iiii ... end` | `""` | `""` |
 | `{}`，父页有 `/F1` | `iiii ... end` | `""` | `""` |
 
-按 32000-2 的 7.7.3.4，「沿 `/Parent` 找到的第一个 `/Resources` 整体使用」，`{}` 这一格 PR 是对的：页面自己声明了资源字典，就是空的，不继承。`null` 那一格按 7.3.9「null 等同省略」应该继续继承，但 plain 两棵树本来就不继承——这是既有行为，不能算到这个 PR 头上。
+按 32000-2 的 7.7.3.4，「沿 `/Parent` 找到的第一个 `/Resources` 整体使用」，`{}` 这一格 PR 是对的：页面自己声明了资源字典，就是空的，不继承。`null` 那一格按 7.3.9「null 等同省略」应该继续继承，但 plain 两棵树本来就不继承：这是既有行为，不能算到这个 PR 头上。
 
 资源字典沿页树继承，找到的第一个整份生效，父页的 `/Font` 不会逐键并进来。
 
@@ -68,7 +68,7 @@ PR 的测试也跑了一遍：`pytest tests/test_text_extraction.py -m "not samp
 
 ## 否定句要当断言验
 
-「plain 模式没有变」这种句子在 PR 描述里很常见，读起来像背景说明，其实跑一遍就能验。改动把两条路径合成一条时，最该验的就是另一边——新代码就是为两边共用写的。
+「plain 模式没有变」这种句子在 PR 描述里很常见，读起来像背景说明，其实跑一遍就能验。改动把两条路径合成一条时，最该验的就是另一边：新代码就是为两边共用写的。
 
 这份 PR 的正文里能挑出三类句子：「plain 模式没有变」「两模式现在读同一批字体」「null 的警告改了」。第二句与新代码直接对应，跑一遍就能确认；第三句是文案，看一眼就够；只有第一句看着是背景，其实跨了模式。
 

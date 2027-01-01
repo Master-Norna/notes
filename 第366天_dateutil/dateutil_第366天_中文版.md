@@ -13,7 +13,7 @@ datetime.date(2000, 12, 30)
 datetime.date(2000, 12, 30)   # dateutil 4.0.0 之前
 ```
 
-闰年多出来的那一天，没有落到日历上。第 366 天是 `yearday` 的合法上限——再大一天，`relativedelta(yearday=367)` 会抛 `ValueError`——它却和前一天给出同一个结果。
+闰年多出来的那一天，没有落到日历上。第 366 天是 `yearday` 的合法上限（再大一天，`relativedelta(yearday=367)` 会抛 `ValueError`），它却和前一天给出同一个结果。
 
 我在 [dateutil #1583](https://github.com/dateutil/dateutil/pull/1583) 改的就是这一处。补丁把条件从 `yearday > 59` 收紧成 `59 < yearday < 366`，外加十行测试。要说清它为什么非这样改，得先看构造 `relativedelta(yearday=366)` 时到底存了什么。
 
@@ -34,7 +34,7 @@ for idx, ydays in enumerate(ydayidx):
         break
 ```
 
-`ydayidx` 是平年的累计天数表。`366 - 334 = 32`，所以 `relativedelta(yearday=366)` 里存的是 `month=12, day=32`——一个日历上不存在的日期。对象在这里不报错，`day` 越界留给应用时的 clamp 处理。
+`ydayidx` 是平年的累计天数表。`366 - 334 = 32`，所以 `relativedelta(yearday=366)` 里存的是 `month=12, day=32`：一个日历上不存在的日期。对象在这里不报错，`day` 越界留给应用时的 clamp 处理。
 
 `repr` 把 month、day 和 `leapdays` 一起显示出来：
 
@@ -81,7 +81,7 @@ with self.assertRaises(ValueError):
     relativedelta(yearday=367)
 ```
 
-**合法上限 366 的成功路径没有用例，越界一天的 367 有。** 这不是说测试写得随意——260 同时覆盖了闰年和平年，正好能验证补偿的方向；只是 366 那一格空着。
+**合法上限 366 的成功路径没有用例，越界一天的 367 有。** 这不是说测试写得随意：260 同时覆盖了闰年和平年，正好能验证补偿的方向；只是 366 那一格空着。
 
 平年的 366 还会让症状看起来正常：
 
@@ -120,7 +120,7 @@ def test_yearday_is_ordinal_day(year):
     ]
 ```
 
-1900 是非闰的世纪年，2000 是闰的世纪年，2001 平年，2024 闰年；`range` 的上限按 `calendar.isleap` 走，平年停在 365，闰年走到 366。断言不是「366 等于 12 月 31 日」，而是「每个日号都等于序号日」——把整张表钉住，366 只是其中一个。
+1900 是非闰的世纪年，2000 是闰的世纪年，2001 平年，2024 闰年；`range` 的上限按 `calendar.isleap` 走，平年停在 365，闰年走到 366。断言写的是「每个日号都等于序号日」，不是「366 等于 12 月 31 日」：把整张表钉住，366 只是其中一个。
 
 ## 四、146,097 个日期
 
@@ -139,7 +139,7 @@ review 里 [Wkhanex 独立跑了同一范围](https://github.com/dateutil/dateut
 
 > I checked every valid `yearday` for every year 2000–2399 (146,097 date cases) against `date(year, 1, 1) + timedelta(days=ordinal - 1)`. All matched, including day 366 in every leap year and the day-59/day-60 boundary. I used Python 3.12.14 against commit `2a14487`.
 
-他测的是已经修好的版本。两边数字一样，各算各的。他还特意点了 59/60 边界——那是 `leapdays` 开始生效的位置，修复没有碰它。
+他测的是已经修好的版本。两边数字一样，各算各的。他还特意点了 59/60 边界：那是 `leapdays` 开始生效的位置，修复没有碰它。
 
 合并两个多小时后，dateutil 4.0.0 发布（2026-11-01）。[`NEWS` 第 38 行](https://github.com/dateutil/dateutil/blob/4.0.0/NEWS#L38-L40)写着：
 
@@ -172,6 +172,6 @@ datetime.date(2000, 12, 31)
 
 `yearday` 的用途就是把「年份 + 第几天」换成年月日，`strptime` 的 `%j` 与 `time.struct_time` 的 `tm_yday` 都是这个数。走 `relativedelta` 折算这一路，4.0.0 之前都会在闰年的最后一格上差一天。
 
-修复随 4.0.0 发布（2026-11-01），它要求 Python 3.11 及以上，也不再依赖 `six`；还停在 3.10 的工程升不到这一版。升不上去的，用 `first + timedelta(days=n - 1)` 算同一件事——这条路两版都对。
+修复随 4.0.0 发布（2026-11-01），它要求 Python 3.11 及以上，也不再依赖 `six`；还停在 3.10 的工程升不到这一版。升不上去的，用 `first + timedelta(days=n - 1)` 算同一件事，这条路两版都对。
 
 上游：`dateutil/dateutil`，[#1583](https://github.com/dateutil/dateutil/pull/1583)，父提交 [5391455e](https://github.com/dateutil/dateutil/commit/5391455e7c7839e300b63649041806fb5219432e)，合并提交 [d23ff760](https://github.com/dateutil/dateutil/commit/d23ff760f8448b51579016d96f39590018445724)。

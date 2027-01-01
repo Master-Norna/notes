@@ -6,15 +6,15 @@
 U+6D93 U+E15F U+6783 U+6748 U+64B3 U+56AD U+5A34 U+5B2D U+762F
 ```
 
-其中一个 U+E15F 在私用区，屏幕上可能只是一个空框。`git log` 的中文提交信息同样中招——实测「中文提交」的 12 个 UTF-8 字节出来是 6 个字符：`U+6D93 U+E15F U+6783 U+93BB U+612A U+6C26`。
+其中一个 U+E15F 在私用区，屏幕上可能只是一个空框。`git log` 的中文提交信息同样中招：实测「中文提交」的 12 个 UTF-8 字节出来是 6 个字符：`U+6D93 U+E15F U+6783 U+93BB U+612A U+6C26`。
 
-答案一句话：PowerShell 用 `[Console]::OutputEncoding` 把原生命令输出的字节解码成字符串，中文系统上这个值默认是 `gb2312`——UTF-8 的字节被按 GBK 解，自然是乱码。修法也是一行：`[Console]::OutputEncoding = [Text.Encoding]::UTF8`。反直觉的是 `chcp 65001`：它改不动这个值，实测在下面「chcp 65001」一节。
+答案一句话：PowerShell 用 `[Console]::OutputEncoding` 把原生命令输出的字节解码成字符串，中文系统上这个值默认是 `gb2312`：UTF-8 的字节被按 GBK 解，自然是乱码。修法也是一行：`[Console]::OutputEncoding = [Text.Encoding]::UTF8`。反直觉的是 `chcp 65001`：它改不动这个值，实测在下面「chcp 65001」一节。
 
 机器是 Windows 11 26H2（build 26300.10251），`powershell` 5.1.26100.10248、`pwsh` 7.6.11、git 2.55.0.windows.3、python 3.12.14，控制台代码页 936。文中所有数字出自本目录的探针脚本 [probe-codepage.ps1](probe-codepage.ps1)：纯 ASCII，两壳可跑，`-Mode` 选场景，`-Tag` 区分输出文件。
 
 ## 复现要在真实终端里
 
-这事必须在真实终端窗口里跑。重定向的会话（CI、管道捕获输出）里 `[Console]::OutputEncoding` 恒为 `utf-8`，乱码复现不出来——这也是「为什么有人在某些机器上没事」的答案之一，见文末「为什么有人在某些机器上没事」。
+这事必须在真实终端窗口里跑。重定向的会话（CI、管道捕获输出）里 `[Console]::OutputEncoding` 恒为 `utf-8`，乱码复现不出来：这也是「为什么有人在某些机器上没事」的答案之一，见文末「为什么有人在某些机器上没事」。
 
 自己的终端里两条命令就够：
 
@@ -58,7 +58,7 @@ gbk-bytes codepoints: U+4E2D U+6587
 gbk-bytes equals expected: True
 ```
 
-探针让 python 打两种字节：前一种是文首那 18 字节的 UTF-8，后一种是 `d6 d0 ce c4`——GBK 编码的「中文」四字节。结果把话说全了：UTF-8 解成 9 个乱码字符，GBK 解得干干净净，是 `U+4E2D U+6587`。18 字节出来 9 个字符，是因为 GBK 按双字节走：18 字节正好凑成 9 对，一对出一个字，没有落单的字节。
+探针让 python 打两种字节：前一种是文首那 18 字节的 UTF-8，后一种是 `d6 d0 ce c4`，即 GBK 编码的「中文」四字节。结果把话说全了：UTF-8 解成 9 个乱码字符，GBK 解得干干净净，是 `U+4E2D U+6587`。18 字节出来 9 个字符，是因为 GBK 按双字节走：18 字节正好凑成 9 对，一对出一个字，没有落单的字节。
 
 所以这不是「PowerShell 读不懂中文」，是解码器认的是 GBK：给它 GBK 就读得对，给它 UTF-8 就读出乱码。凡是输出 UTF-8 字节的原生命令都走这条路；两壳行为完全一致，PS7 也没有自动修好这个方向。
 
@@ -74,7 +74,7 @@ utf8-bytes-after-chcp codepoints: U+6D93 U+E15F U+6783 U+6748 U+64B3 U+56AD U+5A
 utf8-bytes-after-chcp equals expected: False
 ```
 
-控制台代码页确实变了——chcp 自己的复读是 65001——但 `[Console]::OutputEncoding` 仍是 `gb2312`，解出来的乱码字符与改前逐字相同。探针在 chcp 之后才第一次读它，读到的还是旧值。
+控制台代码页确实变了（chcp 自己的复读是 65001），但 `[Console]::OutputEncoding` 仍是 `gb2312`，解出来的乱码字符与改前逐字相同。探针在 chcp 之后才第一次读它，读到的还是旧值。
 
 控制台这边其实有两个代码页：输入码页和输出码页，用 kernel32 的两个函数直读（探针的模式 `cp` 就是它）：
 
@@ -92,7 +92,7 @@ Add-Type -Name K32 -Namespace W -MemberDefinition '[DllImport("kernel32.dll")] p
 | `chcp 936` 改回之后 | 936 | 936 | gb2312 |
 | setter 之后（下一节） | 936 | 65001 | utf-8 |
 
-chcp 把两个码页都动了，就是不碰 .NET 读的那个值；setter 把 .NET 读的值动了，顺带把输出码页带到 65001，输入码页留在 936。这里还藏着一个坑：chcp 的复读不代表输出码页——setter 之后 chcp 仍报 936，它跟 GetConsoleCP 一致，输出码页那时已经是 65001。看输出码页要用 GetConsoleOutputCP，别拿 chcp 的复读当它的证人。
+chcp 把两个码页都动了，就是不碰 .NET 读的那个值；setter 把 .NET 读的值动了，顺带把输出码页带到 65001，输入码页留在 936。这里还藏着一个坑：chcp 的复读不代表输出码页：setter 之后 chcp 仍报 936，它跟 GetConsoleCP 一致，输出码页那时已经是 65001。看输出码页要用 GetConsoleOutputCP，别拿 chcp 的复读当它的证人。
 
 ## 修法就是一行
 
@@ -107,9 +107,9 @@ gbk-bytes-after-setter codepoints: U+FFFD U+FFFD U+FFFD
 gbk-bytes-after-setter equals expected: False
 ```
 
-UTF-8 字节立即解对了：`U+4E2D U+6587 U+8F93 U+51FA U+6D4B U+8BD5`，就是「中文输出测试」。但注意最后两行：原来解得对的 GBK 四字节，现在解成了 3 个 `U+FFFD`。**这个值只站一边**——默认控制台站 GBK 那边，setter 站 UTF-8 这边：设完之后，输出 UTF-8 的工具正常了，输出 GBK 的工具反过来乱。git 输出 UTF-8（实测，见「回到 git」）；具体某个工具吐的是 UTF-8 还是 GBK，捕获一次看码点就知道。
+UTF-8 字节立即解对了：`U+4E2D U+6587 U+8F93 U+51FA U+6D4B U+8BD5`，就是「中文输出测试」。但注意最后两行：原来解得对的 GBK 四字节，现在解成了 3 个 `U+FFFD`。**这个值只站一边**：默认控制台站 GBK 那边，setter 站 UTF-8 这边：设完之后，输出 UTF-8 的工具正常了，输出 GBK 的工具反过来乱。git 输出 UTF-8（实测，见「回到 git」）；具体某个工具吐的是 UTF-8 还是 GBK，捕获一次看码点就知道。
 
-setter 的作用域是当前进程：只在当前窗口生效，关窗即失效，新窗口重新按控制台默认初始化（码页 936 的窗口，默认就是 `gb2312`）。想让它常驻，写进配置文件：`$PROFILE` 有四个路径（AllUsersAllHosts、AllUsersCurrentHost、CurrentUserAllHosts、CurrentUserCurrentHost），把这一行写进 `$PROFILE.CurrentUserAllHosts`，当前用户以后每个新窗口都带着这个值开机。写之前先想清楚接不接受上段的取舍——同一个窗口里还要调输出 GBK 的工具，设完之后它们反而出乱码。
+setter 的作用域是当前进程：只在当前窗口生效，关窗即失效，新窗口重新按控制台默认初始化（码页 936 的窗口，默认就是 `gb2312`）。想让它常驻，写进配置文件：`$PROFILE` 有四个路径（AllUsersAllHosts、AllUsersCurrentHost、CurrentUserAllHosts、CurrentUserCurrentHost），把这一行写进 `$PROFILE.CurrentUserAllHosts`，当前用户以后每个新窗口都带着这个值开机。写之前先想清楚接不接受上段的取舍：同一个窗口里还要调输出 GBK 的工具，设完之后它们反而出乱码。
 
 ## 回到 git
 
@@ -122,7 +122,7 @@ git message part codepoints (after setter): U+4E2D U+6587 U+63D0 U+4EA4
 git message part equals (after setter): True
 ```
 
-修复前 message 部分是 6 个乱码字符——「中文提交」的 12 个 UTF-8 字节按 GBK 两两成对解出来的；setter 之后就是原本的 `U+4E2D U+6587 U+63D0 U+4EA4`。git 输出的是 UTF-8 字节：同一份输出，按 UTF-8 解码就还原出原文。临时仓库由探针用完即删。
+修复前 message 部分是 6 个乱码字符：「中文提交」的 12 个 UTF-8 字节按 GBK 两两成对解出来的；setter 之后就是原本的 `U+4E2D U+6587 U+63D0 U+4EA4`。git 输出的是 UTF-8 字节：同一份输出，按 UTF-8 解码就还原出原文。临时仓库由探针用完即删。
 
 ## 为什么有人在某些机器上没事
 
@@ -139,7 +139,7 @@ gbk-bytes codepoints: U+FFFD U+FFFD U+FFFD
 gbk-bytes equals expected: False
 ```
 
-值一出生就是 utf-8，UTF-8 输出自然是对的——代价也如上一节所见：GBK 输出解成 `U+FFFD`。
+值一出生就是 utf-8，UTF-8 输出自然是对的，代价也如上一节所见：GBK 输出解成 `U+FFFD`。
 
 第二条，会话里根本没有控制台。输出被重定向到管道时，`[Console]::OutputEncoding` 恒为 `utf-8`。同一份探针脚本直接跑（继承管道）与用 `Start-Process` 造真实控制台跑，是两组结果；前者的输出：
 
@@ -152,7 +152,7 @@ gbk-bytes codepoints: U+FFFD U+FFFD U+FFFD
 gbk-bytes equals expected: False
 ```
 
-同一份脚本、同一个 python，差别只在会话有没有控制台：有控制台是 `gb2312`，乱码；没有是 `utf-8`，正确。CI 这类用管道捕获输出的场景走的就是后一条路——所以同一个脚本在终端里乱码、在 CI 里没事，不是机器不同，是会话不同。
+同一份脚本、同一个 python，差别只在会话有没有控制台：有控制台是 `gb2312`，乱码；没有是 `utf-8`，正确。CI 这类用管道捕获输出的场景走的就是后一条路：所以同一个脚本在终端里乱码、在 CI 里没事，不是机器不同，是会话不同。
 
 四种会话，一张表（全部实测，两壳相同）：
 
@@ -163,6 +163,6 @@ gbk-bytes equals expected: False
 | 重定向会话（管道捕获） | utf-8 | 正确 | 3 × U+FFFD |
 | 当前窗口跑过 setter | utf-8 | 正确 | 3 × U+FFFD |
 
-反方向是另一本账：PowerShell 把字符串交给原生命令时用什么编码，由 `$OutputEncoding` 决定——5.1 默认 us-ascii，7 默认 utf-8，两者的差别与后果在[《PowerShell 5.1 的三套默认编码》](../写出编码_powershell/powershell_写文件编码_中文版.md)里，那是同一条路的另一半。
+反方向是另一本账：PowerShell 把字符串交给原生命令时用什么编码，由 `$OutputEncoding` 决定：5.1 默认 us-ascii，7 默认 utf-8，两者的差别与后果在[《PowerShell 5.1 的三套默认编码》](../写出编码_powershell/powershell_写文件编码_中文版.md)里，那是同一条路的另一半。
 
-判据一句话：**在真实终端里读 `[Console]::OutputEncoding.WebName`，读到什么，解码就按什么**。读到 `gb2312`，UTF-8 输出必然乱码，chcp 改不动它；想让它按 UTF-8 解，就自己把这个值设成 UTF8——一行，当前窗口生效。
+判据一句话：**在真实终端里读 `[Console]::OutputEncoding.WebName`，读到什么，解码就按什么**。读到 `gb2312`，UTF-8 输出必然乱码，chcp 改不动它；想让它按 UTF-8 解，就自己把这个值设成 UTF8，一行，当前窗口生效。

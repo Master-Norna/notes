@@ -1,15 +1,15 @@
 # One Pass Through isort, Two F401s Are Back
 
-Take one import line with a trailing `# noqa: F401` — a note to flake8 that these two names are deliberately left unused. Run it through [isort](https://github.com/PyCQA/isort) with `force_grid_wrap=2` (everything else at its default), and the output is:
+Take one import line with a trailing `# noqa: F401`: a note to flake8 that these two names are deliberately left unused. Run it through [isort](https://github.com/PyCQA/isort) with `force_grid_wrap=2` (everything else at its default), and the output is:
 
 ```text
 input:  from ugly import a, b  # noqa: F401
 output: from ugly import (a, b)
 ```
 
-The code is valid, the names are alphabetically sorted, and a second run changes nothing. Everything looks fine — except the comment is gone. The very next flake8 run reports two F401s: `'ugly.a' imported but unused` and `'ugly.b' imported but unused`.
+The code is valid, the names are alphabetically sorted, and a second run changes nothing. Everything looks fine, except the comment is gone. The very next flake8 run reports two F401s: `'ugly.a' imported but unused` and `'ugly.b' imported but unused`.
 
-A formatter silently dropping the very comment that suppresses a lint, bringing the warning back to life. That is what I fixed in [isort #2675](https://github.com/PyCQA/isort/pull/2675), merged on October 18, 2026 — six lines added and one removed in production code. This post follows the comment along its path through isort's internals, to the exit it falls out of.
+A formatter silently dropping the very comment that suppresses a lint, bringing the warning back to life. That is what I fixed in [isort #2675](https://github.com/PyCQA/isort/pull/2675), merged on October 18, 2026: six lines added and one removed in production code. This post follows the comment along its path through isort's internals, to the exit it falls out of.
 
 ## 1. Comments arrive as arguments
 
@@ -53,7 +53,7 @@ while imports:
 return f"{statement}{',' if include_trailing_comma else ''})"
 ```
 
-Each iteration probes first: would adding the next name exceed the line width? If yes, the folding branch runs — [`add_to_line()`](https://github.com/PyCQA/isort/blob/1745766e5cc705eec7179c1122fcdf5b5b6e7546/isort/comments.py#L16-L43) attaches the comments at the fold, `comments` is cleared, job done.
+Each iteration probes first: would adding the next name exceed the line width? If yes, the folding branch runs: [`add_to_line()`](https://github.com/PyCQA/isort/blob/1745766e5cc705eec7179c1122fcdf5b5b6e7546/isort/comments.py#L16-L43) attaches the comments at the fold, `comments` is cleared, job done.
 
 But what if the statement never gets that wide? The loop runs the `else` branch every time, `comments` stays untouched, and the final `return` just appends the closing parenthesis. **The comments were taken in, yet no path ever takes them out.** The same input forks at this exit depending on the version:
 
@@ -79,18 +79,18 @@ The other modes in the same file each have their own way of picking comments up:
 
 This bug stayed hidden for a reason rooted in isort's defaults. [`multi_line_output` defaults to GRID](https://github.com/PyCQA/isort/blob/3415efa3668f5514c57dfa4291d83021a575b56f/isort/settings.py#L150), but [`force_grid_wrap` defaults to 0](https://github.com/PyCQA/isort/blob/3415efa3668f5514c57dfa4291d83021a575b56f/isort/settings.py#L183).
 
-With `force_grid_wrap=0`, a statement that fits the line never enters the re-flow path at all — the call chain from section 2 never fires, the comment is glued back verbatim by the output layer, and nothing is lost. I ran the same input under the default configuration: the output came back unchanged, comment intact.
+With `force_grid_wrap=0`, a statement that fits the line never enters the re-flow path at all: the call chain from section 2 never fires, the comment is glued back verbatim by the output layer, and nothing is lost. I ran the same input under the default configuration: the output came back unchanged, comment intact.
 
 So four conditions have to line up before a comment gets dropped:
 
 1. the wrap mode is GRID (the default, in fact);
 2. `force_grid_wrap` is explicitly set greater than 0;
 3. the `from` import carries at least that many names;
-4. the statement fits within `line_length` — it enters grid layout, yet never folds.
+4. the statement fits within `line_length`: it enters grid layout, yet never folds.
 
-Condition 2 is something the user wrote into their own config. Condition 4 sounds self-contradictory — how can a statement re-enter formatting without being too wide — but that is exactly what `force_grid_wrap` means: "once the name count reaches the threshold, force the grid layout regardless of line width." Users who set it get parenthesized grid output even for short statements.
+Condition 2 is something the user wrote into their own config. Condition 4 sounds self-contradictory (how can a statement re-enter formatting without being too wide), but that is exactly what `force_grid_wrap` means: "once the name count reaches the threshold, force the grid layout regardless of line width." Users who set it get parenthesized grid output even for short statements.
 
-One misconception worth clearing up: the popular [pycharm profile](https://github.com/PyCQA/isort/blob/3415efa3668f5514c57dfa4291d83021a575b56f/isort/profiles.py#L20-L24) does set `force_grid_wrap: 2`, but its `multi_line_output` is VERTICAL — one of the modes from section 2 that attach comments at entry. It is unaffected. The loss only happens under GRID.
+One misconception worth clearing up: the popular [pycharm profile](https://github.com/PyCQA/isort/blob/3415efa3668f5514c57dfa4291d83021a575b56f/isort/profiles.py#L20-L24) does set `force_grid_wrap: 2`, but its `multi_line_output` is VERTICAL (one of the modes from section 2 that attach comments at entry). It is unaffected. The loss only happens under GRID.
 
 ## 4. The seven-line fix sits at the exit
 
@@ -107,11 +107,11 @@ return isort.comments.add_to_line(
 
 This landing spot works because [`add_to_line()`](https://github.com/PyCQA/isort/blob/1745766e5cc705eec7179c1122fcdf5b5b6e7546/isort/comments.py#L16-L43) measures each case carefully:
 
-- no comments left: returns the statement untouched — normal output unchanged to the last character;
+- no comments left: returns the statement untouched (normal output unchanged to the last character);
 - `remove_comments` enabled: returns the statement stripped of comments, preserving the `--ignore-comments` semantics;
 - unconsumed comments present: deduplicates them, joins with `; `, attaches them to the tail per `comment_prefix`.
 
-The folding branch was not touched by a single character. When a statement genuinely overflows, the comments still land at the fold — that is the existing behavior `noqa`-style trailing comments depend on, **and the fix must not disturb it**. Upstream added [two regression tests](https://github.com/PyCQA/isort/blob/3415efa3668f5514c57dfa4291d83021a575b56f/tests/unit/test_wrap_modes.py#L210-L324) for exactly this: one pins the four non-folding cases (kept, unchanged without comments, trailing comma, multiple comments merged), the other pins the comment's position when folding, so the fix cannot break the folding branch in turn.
+The folding branch was not touched by a single character. When a statement genuinely overflows, the comments still land at the fold: that is the existing behavior `noqa`-style trailing comments depend on, **and the fix must not disturb it**. Upstream added [two regression tests](https://github.com/PyCQA/isort/blob/3415efa3668f5514c57dfa4291d83021a575b56f/tests/unit/test_wrap_modes.py#L210-L324) for exactly this: one pins the four non-folding cases (kept, unchanged without comments, trailing comma, multiple comments merged), the other pins the comment's position when folding, so the fix cannot break the folding branch in turn.
 
 The review itself was uneventful: [DanielNoord](https://github.com/DanielNoord) asked for a rebase and type annotations on the tests, and [approved](https://github.com/PyCQA/isort/pull/2675#pullrequestreview-5563642587) once those landed. The [10.0.0b1 pre-release](https://github.com/PyCQA/isort/releases/tag/10.0.0b1) tagged four hours after the merge already contains the fix (verified by comparing tag contents); the latest stable release, 9.0.2 (September 28), does not.
 
@@ -135,13 +135,13 @@ Both snapshots verify, after loading, that the module really came from the snaps
 | Folding case (19 names) | comments land at the fold | byte-identical to before |
 | Input without comments | normal output | byte-identical to before |
 
-The broken output deserves a second look: syntactically valid, idempotent, and the two F401s flake8 reports point at imports that genuinely exist in the code. Every single step looks "correct" in isolation — **the loss happens on the semantic layer alone**. The only thing that stops matching is the comment the user wrote at the end of the line.
+The broken output deserves a second look: syntactically valid, idempotent, and the two F401s flake8 reports point at imports that genuinely exist in the code. Every single step looks "correct" in isolation: **the loss happens on the semantic layer alone**. The only thing that stops matching is the comment the user wrote at the end of the line.
 
 The demo runs on Windows / Python 3.12.14 with 9 assertions (2 of them flake8); `python run.py --test` passes all of them, and `--offline` skips the lint comparison.
 
 ## Closing
 
-A formatter's output has to pass three gates: syntactically valid, idempotent under a second run, and semantically faithful to the input. The first two have long been covered by isort's own tests. Within the third, comments are the easiest thing to treat as decoration — they take no part in parsing, and losing them raises no error.
+A formatter's output has to pass three gates: syntactically valid, idempotent under a second run, and semantically faithful to the input. The first two have long been covered by isort's own tests. Within the third, comments are the easiest thing to treat as decoration: they take no part in parsing, and losing them raises no error.
 
 But `# noqa` is not decoration. It is an instruction written for the tools downstream. This fix does a seven-line job: letting grid carry out what the user handed in.
 

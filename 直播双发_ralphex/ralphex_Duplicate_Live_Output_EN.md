@@ -12,7 +12,7 @@ One run, one progress line, twice in the browser. Refresh the page and the whole
 
 ralphex reads a Markdown plan, splits it into tasks, calls Claude or Codex to execute them, and writes progress into `progress-*.txt`. `--serve` starts a dashboard that pushes progress to the browser over SSE. In single-session mode there is exactly one source: a `BroadcastLogger` in the same process wraps the progress logger, and every `Print` both writes the file and pushes an event.
 
-Multi-session mode adds a second. When `--serve` has a watch directory, the watcher scans it for `progress-*.txt`, builds a session and a `Tailer` for each file, and reads from byte 0 — that is how progress from other runs gets displayed. The current run's progress file is in the directory being scanned too.
+Multi-session mode adds a second. When `--serve` has a watch directory, the watcher scans it for `progress-*.txt`, builds a session and a `Tailer` for each file, and reads from byte 0: that is how progress from other runs gets displayed. The current run's progress file is in the directory being scanned too.
 
 The watch directory is not redundant: a `--worktree` run writes its progress under its own worktree, and for the dashboard to watch several runs at once there has to be something that picks files up without depending on in-process objects. `Tailer` keeps `lastOffset` and reads only new bytes; `loadProgressFileIntoSession` reads a finished file whole. Both readings assume nobody else is pushing events for this file.
 
@@ -31,9 +31,9 @@ The session is registered with the `SessionManager`. Every line `BroadcastLogger
 
 When the watcher finds the same file, it goes `updateSession` → `handleStateTransition` → `StartTailing`, and the tailer reads from offset 0. The file already holds the lines `BroadcastLogger` just wrote, so the same line is published a second time: once from memory, once from the file.
 
-The watcher knows the file is locked, too — `IsActive` checks `IsPathLockedByCurrentProcess` first, counting a lock held by this process as active, and only then tries flock. But the lock carries no information about which session is feeding the file, so the same file is taken for an active session and a tailer opens as usual.
+The watcher knows the file is locked, too: `IsActive` checks `IsPathLockedByCurrentProcess` first, counting a lock held by this process as active, and only then tries flock. But the lock carries no information about which session is feeding the file, so the same file is taken for an active session and a tailer opens as usual.
 
-What duplicates is not only an output line: a section header is drawn twice, a task is marked twice at its boundary, and the task count doubles. The SSE replay buffer stores the duplicated events as well, so refreshing the page is not "back to a clean state" — it replays the duplication.
+What duplicates is not only an output line: a section header is drawn twice, a task is marked twice at its boundary, and the task count doubles. The SSE replay buffer stores the duplicated events as well, so refreshing the page is not "back to a clean state"; it replays the duplication.
 
 ## First, mark the session
 
@@ -44,7 +44,7 @@ session.SetState(SessionStateActive)
 session.markLiveOutput()
 ```
 
-[`StartTailing`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session.go#L434) and [`Reactivate`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session.go#L476) return early when they see the mark — the events are already live from `BroadcastLogger`, so there is no reason to open a file reader. The loader gate in `updateSession` gains a `!session.isLiveOutput()` too: a live session the loader has never read must not be taken for a "finished but not yet loaded" file when the run ends.
+[`StartTailing`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session.go#L434) and [`Reactivate`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session.go#L476) return early when they see the mark; the events are already live from `BroadcastLogger`, so there is no reason to open a file reader. The loader gate in `updateSession` gains a `!session.isLiveOutput()` too: a live session the loader has never read must not be taken for a "finished but not yet loaded" file when the run ends.
 
 With that in place, duplication during a run is gone.
 
@@ -56,7 +56,7 @@ The maintainer read it and requested changes: the in-run duplication is gone, bu
 
 > the in-run duplication is gone, but the session still gets the whole run replayed once the run ends.
 
-The path is this: the run ends, [`RefreshStates`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session_manager.go#L383) sees the session is no longer active, sets the state to completed, stops the tailer, and clears `liveOutput`. But the session was never marked loaded — its content did not come from the file, it was pushed by `BroadcastLogger`. And `lastOffset` is still 0.
+The path is this: the run ends, [`RefreshStates`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session_manager.go#L383) sees the session is no longer active, sets the state to completed, stops the tailer, and clears `liveOutput`. But the session was never marked loaded: its content did not come from the file, it was pushed by `BroadcastLogger`. And `lastOffset` is still 0.
 
 The next directory scan (say another `--worktree` run in the same directory writes a new progress file) goes through `updateSession` again. This time the session is not live, `MarkLoadedIfNot` returns true, `lastOffset == 0`, and the loader reads the whole file into the same session. Every line appears a second time, and refreshing the page does not help.
 
@@ -109,9 +109,9 @@ Running the same reproduction test against both versions of the real source give
 
 The PR adds seven tests in all, two of them the rows above: `TestDashboard_Start_MultiSessionDoesNotDuplicateLiveEvents` counts how often a live line reaches SSE, and `TestSessionManager_LiveSessionDoesNotReplayFinishedFile` checks whether anything is replayed after the run. Two watch forwarding (`Warn`, `LogDiffStats`) and the remaining three watch sessions: a live session is not tailed, a new run can keep going, and rerunning the same plan goes back to the tailer.
 
-Those seven tests do not run against the parent: `markLiveOutput`, `isLiveOutput`, `Warn` and `LogDiffStats` do not exist there, so `go test` fails to compile with seven lines of undefined methods. Reproducing means going around the compiler — write the decision order as a test that touches no new method, and probe the marking step with an interface assertion: the parent does not have it and takes the old path, the merge has it and the mark takes effect. The four numbers in the table came out that way.
+Those seven tests do not run against the parent: `markLiveOutput`, `isLiveOutput`, `Warn` and `LogDiffStats` do not exist there, so `go test` fails to compile with seven lines of undefined methods. Reproducing means going around the compiler. Write the decision order as a test that touches no new method, and probe the marking step with an interface assertion: the parent does not have it and takes the old path, the merge has it and the mark takes effect. The four numbers in the table came out that way.
 
-The replay looks worse than its row in the table: the whole file is read into the session and every line in the history appears a second time. Other runs open in the dashboard are unaffected — the problem is only in the one session fed by two sources at once.
+The replay looks worse than its row in the table: the whole file is read into the session and every line in the history appears a second time. Other runs open in the dashboard are unaffected: the problem is only in the one session fed by two sources at once.
 
 ## The test that fooled itself
 

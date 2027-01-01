@@ -32,7 +32,7 @@ if is_persistent_congestion {
 }
 ```
 
-The common path runs for every congestion event: `ssthresh = 0.7 × pre-event window`, with `window` pulled to the same value. The persistent congestion branch does only the extras — reset the recovery state, pin `w_max` to the current window, zero out the congestion-avoidance credit, and press `window` to the minimum window (`2 × 1200` bytes).
+The common path runs for every congestion event: `ssthresh = 0.7 × pre-event window`, with `window` pulled to the same value. The persistent congestion branch does only the extras: reset the recovery state, pin `w_max` to the current window, zero out the congestion-avoidance credit, and press `window` to the minimum window (`2 × 1200` bytes).
 
 Before the fix, that branch carried five more lines:
 
@@ -70,7 +70,7 @@ The basic formula in [§4.6](https://www.rfc-editor.org/rfc/rfc9438.html#section
 
 The RFC also permits implementations to use `cwnd`, but requires other measures to prevent it from growing when bytes in flight are smaller than `cwnd`. This article examines quinn's specific implementation, which uses the pre-event `cwnd`: the common path has already multiplied it by 0.7, so timeout handling must not multiply the reduced window a second time.
 
-The old code's comment said `4.7 Timeout` — that is not a typo. In the older RFC 8312, Timeout *was* [§4.7](https://www.rfc-editor.org/rfc/rfc8312.html#section-4.7), with "sets ssthresh using beta_cubic (same as in Section 4.5)" — the same statement as RFC 9438's. Both versions tell timeout handling to reuse the congestion-event β_cubic reduction, not add another reduction. The old code turned that into an **extra step** inside the persistent branch, by which point the base being multiplied was already the value the common path had cut.
+The old code's comment said `4.7 Timeout`: that is not a typo. In the older RFC 8312, Timeout *was* [§4.7](https://www.rfc-editor.org/rfc/rfc8312.html#section-4.7), with "sets ssthresh using beta_cubic (same as in Section 4.5)": the same statement as RFC 9438's. Both versions tell timeout handling to reuse the congestion-event β_cubic reduction, not add another reduction. The old code turned that into an **extra step** inside the persistent branch, by which point the base being multiplied was already the value the common path had cut.
 
 ## 3. NewReno Never Had This
 
@@ -103,9 +103,9 @@ The 2 / 12 and 1 / 6 RTT counts below describe window recovery in this model, no
 | post-fix | 4800 | **9600** | 9600 | 9600 | 9600 | 9600 | 9600 | 9600 | 9600 | 9600 | 9600 | 9600 |
 | pre-fix | 4800 | 4800 | 4800 | 4800 | 4800 | 6000 | 6000 | 7200 | 8400 | 8400 | 8400 | **9600** |
 
-Standard window (9600B pre-event): at RTT 1 both are 4800 — 2400 has not touched either threshold yet, so slow start doubles as usual. At RTT 2 they split: the post-fix 4800 is still below 6720, so slow start doubles it to 9600; the pre-fix 4800 has already crossed the 4704 line and slides into congestion avoidance — four more RTTs pinned at 4800, then growth in 1200-byte steps, with further pauses at intermediate windows (6000, 7200, 8400), back to 9600 only at RTT 12.
+Standard window (9600B pre-event): at RTT 1 both are 4800; 2400 has not touched either threshold yet, so slow start doubles as usual. At RTT 2 they split: the post-fix 4800 is still below 6720, so slow start doubles it to 9600; the pre-fix 4800 has already crossed the 4704 line and slides into congestion avoidance; four more RTTs pinned at 4800, then growth in 1200-byte steps, with further pauses at intermediate windows (6000, 7200, 8400), back to 9600 only at RTT 12.
 
-Small window: with 4800 bytes pre-event, 0.49 × 4800 = 2352 is already below the minimum window of 2400 and gets clamped; 0.7 × 4800 = 3360 stays above it. Still that same 0.49 — the clamp just holds the pre-fix `ssthresh` at 2400B, a smaller drop, but the post-fix version's first growth is straight back to the pre-event size (1 RTT) while the pre-fix version pushes one cell at a time for 6:
+Small window: with 4800 bytes pre-event, 0.49 × 4800 = 2352 is already below the minimum window of 2400 and gets clamped; 0.7 × 4800 = 3360 stays above it. Still that same 0.49. The clamp just holds the pre-fix `ssthresh` at 2400B, a smaller drop, but the post-fix version's first growth is straight back to the pre-event size (1 RTT) while the pre-fix version pushes one cell at a time for 6:
 
 | Event-after RTT | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|
@@ -147,6 +147,6 @@ The `cubic_demo` port keeps the full ordering of the event handling and simplifi
 
 The problem is not 0.7, but when the window is read. quinn should calculate `ssthresh` from the pre-event `cwnd`; the branch instead reads the `window` already reduced by the common path. The same β_cubic ends up being applied twice to one congestion event. When reading state updates like these, checking the formula is only half the job. Follow the assignments too: does the `window` on the right-hand side still hold its original value at this point?
 
-The upstream fix rewrites nothing — delete five lines, add a test.
+The upstream fix rewrites nothing: delete five lines, add a test.
 
 Updated 2026-10-28: distinguish the RFC's `flight_size` from quinn's `cwnd`, complete the persistent-congestion conditions, specify the simulated sending and ACK model behind the recovery RTT counts, and give the mechanism diagram more space between labels and bars.

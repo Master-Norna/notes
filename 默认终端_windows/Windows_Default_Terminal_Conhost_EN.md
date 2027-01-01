@@ -1,6 +1,6 @@
 # Every console back to a conhost black box: the `wt.exe` alias is gone, and so are the two GUIDs under `%%Startup`
 
-One day new console windows were all black boxes. `cmd` from Win+R, a terminal opened in Explorer, a terminal button in the editor — all landed in conhost. `wt` did not resolve either, reporting that it is not recognized as an internal or external command.
+One day new console windows were all black boxes. `cmd` from Win+R, a terminal opened in Explorer, a terminal button in the editor: all landed in conhost. `wt` did not resolve either, reporting that it is not recognized as an internal or external command.
 
 No error, no dialog. Just Windows 10 again.
 
@@ -17,7 +17,7 @@ $env:WT_SESSION    -> did this process start inside a WT tab
 Window class name  -> CASCADIA_HOSTING_WINDOW_CLASS, or ConsoleWindowClass
 ```
 
-`WT_SESSION` is injected by Windows Terminal into child processes and is empty in a plain conhost window. It only says "this process started inside WT", not that WT is the system default terminal — two different things.
+`WT_SESSION` is injected by Windows Terminal into child processes and is empty in a plain conhost window. It only says "this process started inside WT", not that WT is the system default terminal: two different things.
 
 The window class needs one P/Invoke. If that is too much, open Task Manager: when delegation works, `WindowsTerminal.exe` has `OpenConsole.exe` under it, and the client under that.
 
@@ -41,7 +41,7 @@ The spec also has the line that explains the silence:
 
 > If any portion of the delegation fails, we will progressively degrade back to a `conhost` style Win32+GDI UX and nothing will be different from before.
 
-If any stage fails, everything degrades back to conhost, indistinguishable from before. No log, no event, nothing in Event Viewer — falling back is a normal path by design.
+If any stage fails, everything degrades back to conhost, indistinguishable from before. No log, no event, nothing in Event Viewer: falling back is a normal path by design.
 
 ## `%%Startup` is not an arbitrary name
 
@@ -54,7 +54,7 @@ DelegationTerminal   {E12CFF52-A866-4C77-9A90-F570A7AA2C6B}
 
 The values are COM class CLSIDs, not exe paths. The spec explains the choice: packaged apps, classic apps and WinRT libraries can all register COM servers, while conhost sits outside any package and can only look up the class root by CLSID.
 
-The `%%` has an explanation too. Subkeys under `HKCU\Console` are traditionally named after the client path — this machine has `%SystemRoot%_System32_WindowsPowerShell_v1.0_powershell.exe`, one console preference set per exe. `%%` will never resolve to a valid path, which makes it the right place for two values that belong to no exe.
+The `%%` has an explanation too. Subkeys under `HKCU\Console` are traditionally named after the client path: this machine has `%SystemRoot%_System32_WindowsPowerShell_v1.0_powershell.exe`, one console preference set per exe. `%%` will never resolve to a valid path, which makes it the right place for two values that belong to no exe.
 
 The spec adds that the subkey was created separately to prepare for adding ACL protection to these two values later. If a script cannot change them, check permissions first.
 
@@ -116,9 +116,9 @@ No restart, no cache clearing: delegation is looked up every time a console is c
 
 On the same machine, typing `powershell` in Win+R and in a terminal lands on two different exes.
 
-Win+R goes through ShellExecute, which reads `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\powershell.exe`; on this machine its default value is `C:\Program Files\PowerShell\7\pwsh.exe`. A terminal goes through PATH, where `powershell.exe` exists only in `C:\Windows\System32\WindowsPowerShell\v1.0` — 5.1.
+Win+R goes through ShellExecute, which reads `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\powershell.exe`; on this machine its default value is `C:\Program Files\PowerShell\7\pwsh.exe`. A terminal goes through PATH, where `powershell.exe` exists only in `C:\Windows\System32\WindowsPowerShell\v1.0` (5.1).
 
-That value can be changed by hand: point the default at 7's `pwsh.exe` and Win+R lands on 7. It only affects the ShellExecute path — Win+R, shortcuts, taskbar jumps — not `powershell` typed at a prompt.
+That value can be changed by hand: point the default at 7's `pwsh.exe` and Win+R lands on 7. It only affects the ShellExecute path (Win+R, shortcuts, taskbar jumps), not `powershell` typed at a prompt.
 
 PATH's first entry is `C:\Program Files\PowerShell\7`, but that directory contains only `pwsh.exe`, not `powershell.exe`. So "7 is first on PATH" and "typing `powershell` still runs 5.1" both hold.
 
@@ -157,7 +157,7 @@ The "this console" lines have to run in a **newly opened** window. An old window
 
 Of the four outputs only these two lines describe the current window; the other three are configuration state. If configuration is all right and this one still says `ConsoleWindowClass`, the window was probably open before the change.
 
-To judge whether the default terminal took effect, look at `WT_SESSION` and the window class, not at how the window looks — a black box can be recoloured and resized, the class name cannot.
+To judge whether the default terminal took effect, look at `WT_SESSION` and the window class, not at how the window looks: a black box can be recoloured and resized, the class name cannot.
 
 ## Two things often confused for one
 

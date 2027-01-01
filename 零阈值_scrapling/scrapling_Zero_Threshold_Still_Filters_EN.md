@@ -1,6 +1,6 @@
 # `find_similar(similarity_threshold=0)` does not switch attribute filtering off, and Scrapling drops same-level elements
 
-`find_similar(similarity_threshold=0)` — the docstring calls the threshold a percentage for attribute comparison, so writing 0 should switch that step off. But when the reference element has no comparable attributes and the candidate carries `class="sale"`, the candidate is still dropped: the denominator `checks` counts to 0, and the code returns `False` without ever looking at the threshold.
+`find_similar(similarity_threshold=0)`: the docstring calls the threshold a percentage for attribute comparison, so writing 0 should switch that step off. But when the reference element has no comparable attributes and the candidate carries `class="sale"`, the candidate is still dropped: the denominator `checks` counts to 0, and the code returns `False` without ever looking at the threshold.
 
 [Scrapling v0.5 `parser.py:1018-1020`](https://github.com/D4Vinci/Scrapling/blob/v0.5/scrapling/parser.py#L1018-L1020) is those three lines:
 
@@ -44,12 +44,12 @@ The first two rows have a score to compute. The third has none: without attribut
 
 ## Who actually hits this: four conditions at once
 
-- The threshold really is 0. `find_similar` defaults to `0.2`. Outside the tests the library calls it in only two places — `benchmarks.py` and the docstring example in the Scrapy integration ([`integrations/scrapy.py:69`](https://github.com/D4Vinci/Scrapling/blob/104294c2d87abe35898327ae788826a3a79887bf/scrapling/integrations/scrapy.py#L69)) — and neither changes the threshold. Whoever hits this passed 0 explicitly.
-- The reference element has no comparable attributes. `ignore_attributes` defaults to `("href", "src")`, so `<a href="/alpha">Alpha</a>` also counts as attribute-free — its only attribute is ignored.
+- The threshold really is 0. `find_similar` defaults to `0.2`. Outside the tests the library calls it in only two places (`benchmarks.py` and the docstring example in the Scrapy integration, [`integrations/scrapy.py:69`](https://github.com/D4Vinci/Scrapling/blob/104294c2d87abe35898327ae788826a3a79887bf/scrapling/integrations/scrapy.py#L69)) and neither changes the threshold. Whoever hits this passed 0 explicitly.
+- The reference element has no comparable attributes. `ignore_attributes` defaults to `("href", "src")`, so `<a href="/alpha">Alpha</a>` also counts as attribute-free; its only attribute is ignored.
 - The candidate does have attributes. The candidate is filtered through the same ignore list first, so it needs something like `class` or `id` left over.
 - `match_text` is the default `False`. With text comparison on, `checks` gains at least 1 and the `if checks` branch is never skipped.
 
-A page that satisfies all four is not exotic: in a navigation bar every link except the current one has only `href`, which is ignored by default. Take the first link as the reference and look for its kin: the current item carries `class="active"`, 0.2 will miss it, and to get "every sibling link, no exceptions" you write the threshold as 0. The docstring itself, in [the `similarity_threshold` paragraph](https://github.com/D4Vinci/Scrapling/blob/104294c2d87abe35898327ae788826a3a79887bf/scrapling/parser.py#L1041-L1046), says the prefiltered elements are "99% likely to be correct" and attribute comparison is only the last gate — 0 is how you say "I trust the structure".
+A page that satisfies all four is not exotic: in a navigation bar every link except the current one has only `href`, which is ignored by default. Take the first link as the reference and look for its kin: the current item carries `class="active"`, 0.2 will miss it, and to get "every sibling link, no exceptions" you write the threshold as 0. The docstring itself, in [the `similarity_threshold` paragraph](https://github.com/D4Vinci/Scrapling/blob/104294c2d87abe35898327ae788826a3a79887bf/scrapling/parser.py#L1041-L1046), says the prefiltered elements are "99% likely to be correct" and attribute comparison is only the last gate: 0 is how you say "I trust the structure".
 
 ## Earlier: the `max` fixed the other direction
 
@@ -67,7 +67,7 @@ But `max` only runs when `original_attributes` is non-empty. With no attributes 
 
 It is not `return True`, because a positive threshold still has to exclude these candidates: no attributes on the reference and a `class` on the candidate is a similarity of 0, and at 0.2, `0 >= 0.2` is false, so Beta should not appear. Only a zero threshold lets it through. "No comparable attributes" thus becomes a score (0) instead of an early verdict, and the threshold still does the judging it was written for.
 
-The docstring also says that two attribute-free elements are a 100% match. That is the cell with a denominator — `score += 1; checks += 1`. This patch covers its reverse: when the denominator cannot be counted, the score is 0, not "no result". Together the two sentences make the attribute stage total.
+The docstring also says that two attribute-free elements are a 100% match. That is the cell with a denominator: `score += 1; checks += 1`. This patch covers its reverse: when the denominator cannot be counted, the score is 0, not "no result". Together the two sentences make the attribute stage total.
 
 ## Fourteen rows
 
@@ -110,9 +110,9 @@ Two rows disagree with the contract before the fix and none after it.
 
 Of the 14 rows, just two differ between the versions: `no attrs vs class` and `href only vs class` go from `[]` to `['Beta']` at threshold 0. The other 12 are byte-for-byte identical.
 
-The row that looks most alike did not move either: `class="product"` against `class="deal"` scores 0 with a denominator of 1, and `0 >= 0` already held in the old code, so it returned `['Beta']` before the fix too. **What the old code dropped was not "a score of 0" but "a score of 0 with no denominator"** — which also explains why the bug stayed hidden: the overwhelming majority of zero-score paths were already right.
+The row that looks most alike did not move either: `class="product"` against `class="deal"` scores 0 with a denominator of 1, and `0 >= 0` already held in the old code, so it returned `['Beta']` before the fix too. **What the old code dropped was not "a score of 0" but "a score of 0 with no denominator"**, which also explains why the bug stayed hidden: the overwhelming majority of zero-score paths were already right.
 
-The last two rows are the mirror image: pass `ignore_attributes=()`, let `href` be compared, and `"aaa"` against `"zzz"` also scores 0 — but with a denominator, so both versions get it right. The same "score of 0" lands on two different sides depending on whether a denominator exists.
+The last two rows are the mirror image: pass `ignore_attributes=()`, let `href` be compared, and `"aaa"` against `"zzz"` also scores 0, but with a denominator, so both versions get it right. The same "score of 0" lands on two different sides depending on whether a denominator exists.
 
 ## What upstream's test looks like
 
@@ -127,8 +127,8 @@ def test_find_similar_zero_threshold_without_reference_attributes(
     """A zero threshold disables attribute filtering even without scored attributes."""
 ```
 
-The docstring is the maintainer's statement of the contract: a zero threshold turns attribute filtering off, and "no attributes to score" counts as part of it. The two reference elements are exactly the first two rows of the table above — truly no attributes, and only `href`.
+The docstring is the maintainer's statement of the contract: a zero threshold turns attribute filtering off, and "no attributes to score" counts as part of it. The two reference elements are exactly the first two rows of the table above: truly no attributes, and only `href`.
 
-Zero is not "a lower bar", it is "this step is off". With the step off, the only judgement left is the structural prefilter — the one the docstring itself calls 99% reliable. The old code made that decision once more at the last step, on the strength of a sentinel value: if the denominator cannot be counted, call it not alike.
+Zero is not "a lower bar", it is "this step is off". With the step off, the only judgement left is the structural prefilter, the one the docstring itself calls 99% reliable. The old code made that decision once more at the last step, on the strength of a sentinel value: if the denominator cannot be counted, call it not alike.
 
 Upstream: `D4Vinci/Scrapling`, [#539](https://github.com/D4Vinci/Scrapling/pull/539), parent commit [`49eaff11`](https://github.com/D4Vinci/Scrapling/commit/49eaff11da8de7c8067cf048a5dc3e0f95b53715), merge commit [`104294c2`](https://github.com/D4Vinci/Scrapling/commit/104294c2d87abe35898327ae788826a3a79887bf).

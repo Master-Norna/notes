@@ -4,7 +4,7 @@
 
 没有报错，没有弹窗，只是回到 Windows 10 之前的样子。
 
-Windows 11 22H2 起，控制台的默认宿主已经换成 Windows Terminal（[微软的支持页](https://support.microsoft.com/en-us/windows/apps/command-prompt-and-windows-powershell)）。也就是说黑框不是默认状态，是回落状态。
+Windows 11 22H2 起，控制台的默认宿主已经换成 Windows Terminal（[微软的支持页](https://support.microsoft.com/en-us/windows/apps/command-prompt-and-windows-powershell)）。也就是说黑框是回落状态，不是默认状态。
 
 ## 先分清眼前这个黑框是谁
 
@@ -41,7 +41,7 @@ spec 里还有一句，解释了为什么整个过程一声不吭：
 
 > If any portion of the delegation fails, we will progressively degrade back to a `conhost` style Win32+GDI UX and nothing will be different from before.
 
-任何一段失败，都逐级回落到 conhost，和以前没有区别。没有日志，也没有事件，事件查看器里不会留痕——它本来就把「回落」当成正常路径。
+任何一段失败，都逐级回落到 conhost，和以前没有区别。没有日志，也没有事件，事件查看器里不会留痕：它本来就把「回落」当成正常路径。
 
 ## `%%Startup` 这个名字不是乱起的
 
@@ -72,7 +72,7 @@ spec 里还留了一句：单开这个子键，是预备将来给这两个值加
 | 执行别名 | `$env:LOCALAPPDATA\Microsoft\WindowsApps\wt.exe` | 存在，0 字节，属性含 `ReparsePoint` |
 | 委派登记 | `HKCU\Console\%%Startup` 两个值 | 两个 GUID 都在 |
 
-别名那个 0 字节会让第一次看的人以为文件坏了。AppExecutionAlias 本来就是 0 字节的 reparse point，指向包里的真 exe；它坏掉的样子不是变小，是消失。
+别名那个 0 字节会让第一次看的人以为文件坏了。AppExecutionAlias 本来就是 0 字节的 reparse point，指向包里的真 exe；它坏掉时是直接消失，不是变小。
 
 这台机器坏的时候，包状态还是 `Ok`，缺的是别名和两个值。包能用、`wt` 找不到，这两件事可以同时成立。
 
@@ -118,7 +118,7 @@ Set-ItemProperty -Path $k -Name DelegationTerminal -Value '{E12CFF52-A866-4C77-9
 
 Win+R 走的是 ShellExecute，查 `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\powershell.exe`，这台机器上它的默认值是 `C:\Program Files\PowerShell\7\pwsh.exe`。终端里走 PATH，`powershell.exe` 只有 `C:\Windows\System32\WindowsPowerShell\v1.0` 那一份，是 5.1。
 
-这个值可以手工改：把默认值指向 7 的 `pwsh.exe`，Win+R 就落到 7。它只影响 ShellExecute 那条路——Win+R、快捷方式、任务栏跳转；不影响命令行里敲的 `powershell`。
+这个值可以手工改：把默认值指向 7 的 `pwsh.exe`，Win+R 就落到 7。它只影响 ShellExecute 那条路：Win+R、快捷方式、任务栏跳转；不影响命令行里敲的 `powershell`。
 
 PATH 第 1 项就是 `C:\Program Files\PowerShell\7`，但那个目录里只有 `pwsh.exe`，没有 `powershell.exe`。所以「7 已经排在 PATH 最前面」和「敲 `powershell` 还是 5.1」同时成立。
 
@@ -157,8 +157,8 @@ $sb = New-Object System.Text.StringBuilder 256
 
 四项输出里只有这两行跟当前窗口有关，其余三项是配置状态。配置都对、这一项还是 `ConsoleWindowClass`，多半是因为这个窗口在改之前就开着。
 
-判断默认终端有没有生效，看 `WT_SESSION` 和窗口类名，不看窗口长得像不像——黑框可以配色、可以调字号，类名不会变。
+判断默认终端有没有生效，看 `WT_SESSION` 和窗口类名，不看窗口长得像不像：黑框可以配色、可以调字号，类名不会变。
 
 ## 两件常被混成一件的事
 
-`wt` 能不能用，和默认终端是不是 WT，是两件事。前者是包注册与别名，后者是委派登记。`wt` 能开窗口、新开的终端却还是黑框，说明只缺后一半。
+`wt` 能不能用，和默认终端设成 WT，是两件事。前者是包注册与别名，后者是委派登记。`wt` 能开窗口、新开的终端却还是黑框，说明只缺后一半。

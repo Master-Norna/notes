@@ -37,7 +37,7 @@ bool(regex.flags & re.I)  # True
 
 simple 会[沿着原来的对象调用 `regex.search(file)`](https://github.com/cpburnz/python-pathspec/blob/88a9b711e0120a1eb16d5627fb68d15e3187c6ad/pathspec/pattern.py#L214-L218)，参数还在。修前的 RE2 后端则[取出 `pattern.regex.pattern`](https://github.com/cpburnz/python-pathspec/blob/88a9b711e0120a1eb16d5627fb68d15e3187c6ad/pathspec/_backends/re2/pathspec.py#L134-L152)，交给另一个引擎重新编译；Hyperscan 的[对应路径](https://github.com/cpburnz/python-pathspec/blob/88a9b711e0120a1eb16d5627fb68d15e3187c6ad/pathspec/_backends/hyperscan/pathspec.py#L150-L165)也做了同样的事。
 
-**丢掉的不是表达式，而是编译这个表达式时的要求。**
+**丢掉的是编译这个表达式时的要求，不是表达式。**
 
 所以这也不只影响大小写。`re.M` 要求 `^`、`$` 识别多行边界，`re.S` 让点号匹配换行。它们一旦不在交接的信息里，同一段文本在新引擎中就会有另一种含义。
 
@@ -58,7 +58,7 @@ simple 会[沿着原来的对象调用 `regex.search(file)`](https://github.com/
 
 > I don't think `has_regex_flags()` is the right approach.
 
-他要求的不是把探测函数再补几个分支，而是不要重编译探测后直接退出：应该把 `.flags` 转成原生引擎能识别的全局内联标志。例如 `re.I | re.S`，就转成表达式开头的 `(?is)`。
+他的要求是不要重编译探测后直接退出，而不是把探测函数再补几个分支：应该把 `.flags` 转成原生引擎能识别的全局内联标志。例如 `re.I | re.S`，就转成表达式开头的 `(?is)`。
 
 这条意见改变了修复的方向。第一版回答的是“怎样不丢参数”，最终版还得回答“哪些参数能带着一起加速”。
 
@@ -87,7 +87,7 @@ re.compile('^S E C R E T$', re.X)
 
 最终的[支持性判断](https://github.com/cpburnz/python-pathspec/blob/157bccfbc24777aed9330223a546487b0f3d7f1b/pathspec/_backends/_utils.py#L68-L86)同样拒绝 `LOCALE`、未知标志位，以及 `ASCII | IGNORECASE` 的组合。`UNICODE`、`DEBUG` 不加前缀，单独的 `ASCII` 按当前原生引擎的字符类行为处理；可转换的部分才组成 `(?ims)`。这里修的是编译参数的交接，不是实现一个把 Python 正则无损翻译到其他引擎的编译器。
 
-**最终版不是取消回退，而是把回退留给不能保留的参数。**
+**最终版把回退留给不能保留的参数，不是取消回退。**
 
 ![修前丢参数，初稿退回 Python，最终版把可表达的参数转成内联形式](assets/fig1_flags_backends.png)
 

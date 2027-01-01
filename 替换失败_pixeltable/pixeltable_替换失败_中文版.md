@@ -8,7 +8,7 @@
           临时表也不存在
 ```
 
-写进临时表的三行数据一行不剩。报错信息只说 `failed to write Iceberg table 'demo.t': synthetic rename failure`，没有说数据去哪了——因为它被自己的清理逻辑删掉了。
+写进临时表的三行数据一行不剩。报错信息只说 `failed to write Iceberg table 'demo.t': synthetic rename failure`，没有说数据去哪了，因为它被自己的清理逻辑删掉了。
 
 这是 [pixeltable #1889](https://github.com/pixeltable/pixeltable/pull/1889) 修的问题。补丁不大，但它把「失败之后还剩什么」这件事重新定义了一遍。
 
@@ -61,12 +61,12 @@ finally:
 
 `drop_table` 与 `rename_table` 是两次独立的 catalog 调用。失败可能发生在：
 
-1. `drop_table` 抛错，但操作没有生效——目标还在，临时表该清掉。这是 `finally` 原本要覆盖的场景。
-2. `drop_table` 抛错，但操作已经生效——目标没了，临时表是完整导出。
-3. `rename_table` 抛错——目标已经在上一步被删，临时表是完整导出。
-4. 交换之后想确认目标状态，`table_exists` 本身也失败——不能假设目标还在。
+1. `drop_table` 抛错，但操作没有生效：目标还在，临时表该清掉。这是 `finally` 原本要覆盖的场景。
+2. `drop_table` 抛错，但操作已经生效：目标没了，临时表是完整导出。
+3. `rename_table` 抛错：目标已经在上一步被删，临时表是完整导出。
+4. 交换之后想确认目标状态，`table_exists` 本身也失败，不能假设目标还在。
 
-第 2 种不是理论上的边角：PR 正文的原话是「a catalog operation may take effect before reporting failure」——一次调用可能已经在服务端生效，再在回程上报错。修复后的错误信息也要求调用者「inspect both identifiers rather than assuming the temporary table still exists」。
+第 2 种不是理论上的边角：PR 正文的原话是「a catalog operation may take effect before reporting failure」：一次调用可能已经在服务端生效，再在回程上报错。修复后的错误信息也要求调用者「inspect both identifiers rather than assuming the temporary table still exists」。
 
 ## 修法：记两个状态，再问一次
 
@@ -88,7 +88,7 @@ try:
 except ...
 ```
 
-- `temp_created` 只在**这次调用真的建出了临时表**之后才为真——避免在别的地方失败时误删别人的表。
+- `temp_created` 只在**这次调用真的建出了临时表**之后才为真：避免在别的地方失败时误删别人的表。
 - `preserve_temp` 在交换开始之前置真，`rename` 成功之后置假。交换窗口里的任何失败，默认都倾向于保留。
 
 异常处理里再确认一次目标在不在：
@@ -139,9 +139,9 @@ identifier 'demo.t__pxt_tmp_1a2b3c4d' before retrying.
 parent left no copy after 3/5 failed swaps; merged failed 0/5 expectations
 ```
 
-修复前，五个场景里有三个以「目标表不存在、临时表也不存在」结束——写完之后一行都读不回来。修复后，这三个场景各留下一张完整的临时表，错误信息里给出名字，可以 `load_table` 读回三行；`drop` 未生效的那个场景照旧清理，目标表还在，不堆积；成功路径也没有残留。
+修复前，五个场景里有三个以「目标表不存在、临时表也不存在」结束：写完之后一行都读不回来。修复后，这三个场景各留下一张完整的临时表，错误信息里给出名字，可以 `load_table` 读回三行；`drop` 未生效的那个场景照旧清理，目标表还在，不堆积；成功路径也没有残留。
 
-目标还在的时候，清理照常生效：上游的回归用例把这条路径连续跑了三次，目标表与临时表列表都保持干净——这正是 PR 修订时补的那组用例要守的。
+目标还在的时候，清理照常生效：上游的回归用例把这条路径连续跑了三次，目标表与临时表列表都保持干净，这正是 PR 修订时补的那组用例要守的。
 
 复现时在环境上踩过一个坑：pixeltable 自带 PostgreSQL 16，这台机器是中文 locale，bundled `initdb` 建 UTF-8 集群时在 post-bootstrap 阶段报 `invalid byte sequence for encoding "UTF8"`；demo 先用 `-E SQL_ASCII --locale=C` 建簇，再把 `postgres` 与 `pixeltable` 两个库从 `template0` 重建为 UTF-8。换到 locale 正常的机器上不需要这一步。
 

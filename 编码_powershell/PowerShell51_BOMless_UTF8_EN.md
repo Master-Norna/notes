@@ -4,7 +4,7 @@ A UTF-8 file without a BOM, first line `$Dir = 'E:\项目\Note'`. The same file:
 
 Change that line to `'新建文件夹'` and it will not even parse. The error is `The string is missing the terminator: '.`, and the line number it points at is the next one.
 
-Two symptoms, one cause: Windows PowerShell 5.1 decodes a script file with the system ANSI code page — GBK (936) on a Simplified Chinese machine — while PowerShell 7 uses UTF-8. A Chinese character is three bytes in UTF-8 and two in GBK, and once the two groupings drift out of step, the half byte left over at the end swallows the byte after it: swallow a quote and parsing fails, swallow a backslash and the path changes, swallow anything and nothing is reported.
+Two symptoms, one cause: Windows PowerShell 5.1 decodes a script file with the system ANSI code page, GBK (936) on a Simplified Chinese machine, while PowerShell 7 uses UTF-8. A Chinese character is three bytes in UTF-8 and two in GBK, and once the two groupings drift out of step, the half byte left over at the end swallows the byte after it: swallow a quote and parsing fails, swallow a backslash and the path changes, swallow anything and nothing is reported.
 
 The machine is Windows 11 26100: `powershell.exe` 5.1.26100.9818, `pwsh` 7.6.10.
 
@@ -23,7 +23,7 @@ Build a minimal one: a single line, a string containing Chinese, saved as UTF-8 
 $Dir = 'E:\项目\Note'
 ```
 
-Write it with `[IO.File]::WriteAllText($path, $src, [Text.UTF8Encoding]::new($false))` — that `$false` means "no BOM". Notepad and VS Code save this shape by default.
+Write it with `[IO.File]::WriteAllText($path, $src, [Text.UTF8Encoding]::new($false))`: that `$false` means "no BOM". Notepad and VS Code save this shape by default.
 
 The following only parses the file and does not execute it, so it touches no paths:
 
@@ -43,9 +43,9 @@ Run it once under each engine, same file:
 7   → E:\项目\Note
 ```
 
-`PARSE_ERRORS` is 0 on both sides. The syntax is fine, the value is wrong — which is what makes this hard to find: the script "succeeds".
+`PARSE_ERRORS` is 0 on both sides. The syntax is fine, the value is wrong, which is what makes this hard to find: the script "succeeds".
 
-`E:\椤圭洰\Note` is not a random corruption. `项` is `E9 A1 B9` in UTF-8 and `目` is `E7 9B AE`; the six bytes sit together, and GBK reads one character from every two bytes starting at `E9`: `E9A1` is `椤`, `B9E7` is `圭`, `9BAE` is `洰`. Three characters out of six bytes, nothing left over, nothing short, so the backslash and `Note` stay intact — only the path now names a different directory.
+`E:\椤圭洰\Note` is not a random corruption. `项` is `E9 A1 B9` in UTF-8 and `目` is `E7 9B AE`; the six bytes sit together, and GBK reads one character from every two bytes starting at `E9`: `E9A1` is `椤`, `B9E7` is `圭`, `9BAE` is `洰`. Three characters out of six bytes, nothing left over, nothing short, so the backslash and `Note` stay intact: only the path now names a different directory.
 
 ## Three bytes per character, two per character in GBK, and the drift starts at the third
 
@@ -70,7 +70,7 @@ Odd counts leave half a byte, even counts divide cleanly. Everyday code has both
 
 ## Where the swallowed byte lands
 
-The trailing byte of a GBK pair may be `0x40`–`0x7E` or `0x80`–`0xFE`, which includes the backslash `0x5C`, upper- and lowercase letters, and most of the Chinese block. Anything outside that range — the quote `0x27`, the dot `0x2E`, digits `0x30`–`0x39`, the space `0x20` — becomes `?`, swallowed just the same.
+The trailing byte of a GBK pair may be `0x40`–`0x7E` or `0x80`–`0xFE`, which includes the backslash `0x5C`, upper- and lowercase letters, and most of the Chinese block. Anything outside that range (the quote `0x27`, the dot `0x2E`, digits `0x30`–`0x39`, the space `0x20`) becomes `?`, swallowed just the same.
 
 Four outcomes, all measured:
 
@@ -82,9 +82,9 @@ Four outcomes, all measured:
 | `新建文件夹\out` | `鏂板缓鏂囦欢澶筡out` | `B9` and the backslash `5C` form one character, two path segments merge into one |
 | `'中'` | `涓?` with the closing quote gone | the quote is eaten, the string runs into the next line |
 
-The first four report nothing. A glued extension, merged path segments, a year one digit short — the script runs, and what fails later is some step reporting "file not found". Only the fifth raises, and the message itself is garbage — the line number points at the next line, because the parser has to keep scanning for the next quote before it knows where the string ends.
+The first four report nothing. A glued extension, merged path segments, a year one digit short: the script runs, and what fails later is some step reporting "file not found". Only the fifth raises, and the message itself is garbage: the line number points at the next line, because the parser has to keep scanning for the next quote before it knows where the string ends.
 
-One string with an odd number of Chinese characters is enough to throw off quote pairing for the rest of the file; `PARSE_ERRORS` then reports several errors, all pointing at the wrong lines. When that happens, do not search by line number — look at the first piece of Chinese in the file.
+One string with an odd number of Chinese characters is enough to throw off quote pairing for the rest of the file; `PARSE_ERRORS` then reports several errors, all pointing at the wrong lines. When that happens, do not search by line number; look at the first piece of Chinese in the file.
 
 ## At runtime it is down to an exit code
 
@@ -100,7 +100,7 @@ Then `Get-ChildItem -LiteralPath` hits a path that does not exist, which is a no
 What the caller sees is the exit code. Two measured paths:
 
 - On a parse failure, `powershell.exe` writes the error to stderr and the process returns 1.
-- When the command parses and the last command fails, also 1. `powershell.exe -NoProfile -Command 'Get-ChildItem C:\nope; "done"'` returns 0; drop `"done"` and it returns 1 — success is whatever the last command did.
+- When the command parses and the last command fails, also 1. `powershell.exe -NoProfile -Command 'Get-ChildItem C:\nope; "done"'` returns 0; drop `"done"` and it returns 1: success is whatever the last command did.
 
 Schedulers and `Start-Process -Wait -PassThru` usually read only ExitCode and ignore stderr. So a Chinese directory name takes the whole thing down, the log line is empty, and all that is left is a 1. That is how I hit it the first time: an elevation script exiting 1 under 5.1 with nothing printed, and the same file passing on the first run under `pwsh`.
 
@@ -139,15 +139,15 @@ $text = [IO.File]::ReadAllText($f, [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText($f, $text, [Text.UTF8Encoding]::new($true))
 ```
 
-Decode as UTF-8 when reading, write with `new($true)`, and the file grows the three bytes `EF BB BF`. Parse it again and 5.1 now reads `E:\项目\Note`. The premise is that the file was UTF-8 to begin with — run this on a GBK file and it will be decoded as broken UTF-8 into `?`, and written back genuinely broken; transcode first.
+Decode as UTF-8 when reading, write with `new($true)`, and the file grows the three bytes `EF BB BF`. Parse it again and 5.1 now reads `E:\项目\Note`. The premise is that the file was UTF-8 to begin with. Run this on a GBK file and it will be decoded as broken UTF-8 into `?`, and written back genuinely broken; transcode first.
 
 The other direction needs care too: reading a text file someone else produced, 5.1 needs `Get-Content -Encoding UTF8`, 7 does not (that is its default). The same data file: 5.1 without the argument reads `椤圭洰=Note`, with it reads `项目=Note`.
 
-The system-wide option is to switch the ANSI code page to 65001 entirely (the Beta setting). Afterwards 5.1 does read correctly, at the cost of switching the code page for every program on the machine that reads files as ANSI — old installers, some CAD and accounting software are on that list. Changing a machine's code page for a few scripts is not a good trade.
+The system-wide option is to switch the ANSI code page to 65001 entirely (the Beta setting). Afterwards 5.1 does read correctly, at the cost of switching the code page for every program on the machine that reads files as ANSI: old installers, some CAD and accounting software are on that list. Changing a machine's code page for a few scripts is not a good trade.
 
 ## Scan your own repository
 
-The files to fix are one class: `.ps1` with non-ASCII bytes and no BOM. The script below saves as `scan-ps1-encoding.ps1` and uses ASCII only — if it carried Chinese without a BOM, 5.1 would be the first to misread it.
+The files to fix are one class: `.ps1` with non-ASCII bytes and no BOM. The script below saves as `scan-ps1-encoding.ps1` and uses ASCII only: if it carried Chinese without a BOM, 5.1 would be the first to misread it.
 
 ```powershell
 # List .ps1 files that PowerShell 5.1 reads with the wrong encoding.
@@ -174,12 +174,12 @@ Get-ChildItem -LiteralPath $Path -Recurse -File -Filter *.ps1 -ErrorAction Silen
 $listed
 ```
 
-The first line carries three numbers: how many files were scanned, how many have a BOM, how many made the list. The list holds only what needs fixing: pure ASCII is skipped, BOMs are skipped; add `-All` to include them, which is how you confirm what has already been handled. The list is a snapshot — write a new `.ps1` without a BOM and it appears on the next run.
+The first line carries three numbers: how many files were scanned, how many have a BOM, how many made the list. The list holds only what needs fixing: pure ASCII is skipped, BOMs are skipped; add `-All` to include them, which is how you confirm what has already been handled. The list is a snapshot. Write a new `.ps1` without a BOM and it appears on the next run.
 
 Two routes, pick one and stay on it:
 
 - If the script must run under 5.1, save it as UTF-8 with a BOM, and do not let git turn it into a BOM-less file.
-- If it is yours alone, use `pwsh` everywhere — schedulers, shortcuts, `Start-Process` — with the full path `C:\Program Files\PowerShell\7\pwsh.exe`, never `powershell`.
+- If it is yours alone, use `pwsh` everywhere (schedulers, shortcuts, `Start-Process`) with the full path `C:\Program Files\PowerShell\7\pwsh.exe`, never `powershell`.
 
 The worst case is the third: written under 7 (no BOM), run with `powershell` (GBK), with a commit and a machine change in between, and nobody remembers how it was saved.
 

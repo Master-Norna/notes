@@ -1,6 +1,6 @@
 # ConvertTo-Json 的 -Depth 默认是 2：第三层起的对象变成 "@{d=1}" 字符串，5.1 连警告都没有
 
-把对象经管道送进 JSON——API 请求、配置生成、日志导出——输出看着是 JSON，仔细一看，嵌套靠里的地方有个字符串：`"@{d=1}"` 或者 `"System.Collections.Hashtable"`。下游按对象解析的人（ConvertFrom-Json、Python、jq）拿到的是一个字符串。最容易咬人的场合是给 `Invoke-RestMethod` 拼请求体：对象整个递进去、字段名都认识，没人以为里面还藏着一层深度上限。原因是 `ConvertTo-Json` 的 `-Depth` 默认 2：第三层往下的对象**不报错、也不丢弃，而是换成一个字符串**。本机在 Windows PowerShell 5.1 与 PowerShell 7.6 下实测：5.1 完全静默，7.1 起至少给一条警告——只是警告文案说「截断」，实际行为是字符串化。
+把对象经管道送进 JSON（API 请求、配置生成、日志导出），输出看着是 JSON，仔细一看，嵌套靠里的地方有个字符串：`"@{d=1}"` 或者 `"System.Collections.Hashtable"`。下游按对象解析的人（ConvertFrom-Json、Python、jq）拿到的是一个字符串。最容易咬人的场合是给 `Invoke-RestMethod` 拼请求体：对象整个递进去、字段名都认识，没人以为里面还藏着一层深度上限。原因是 `ConvertTo-Json` 的 `-Depth` 默认 2：第三层往下的对象**不报错、也不丢弃，而是换成一个字符串**。本机在 Windows PowerShell 5.1 与 PowerShell 7.6 下实测：5.1 完全静默，7.1 起至少给一条警告：只是警告文案说「截断」，实际行为是字符串化。
 
 ## 先复现
 
@@ -18,13 +18,13 @@
 contains d? False
 ```
 
-该在 `c` 里的 `"d": 1` 不见了，原位是一个字符串 `"@{d=1}"`——hashtable 字面量的形状，像 PowerShell 的内部表示漏进了 JSON。5.1 产出同样的内容（缩进排版不同），但没有上面那行警告。探针里那行 `contains d? False` 是最便宜的自查：在序列化结果里搜 `"d"` 这个键，默认深度下搜不到。给足深度（`-Depth 10`）就完整回来 `{"a":{"b":{"c":{"d":1}}}}`，再经 ConvertFrom-Json 往返，`back.a.b.c.d = 1`。
+该在 `c` 里的 `"d": 1` 不见了，原位是一个字符串 `"@{d=1}"`：hashtable 字面量的形状，像 PowerShell 的内部表示漏进了 JSON。5.1 产出同样的内容（缩进排版不同），但没有上面那行警告。探针里那行 `contains d? False` 是最便宜的自查：在序列化结果里搜 `"d"` 这个键，默认深度下搜不到。给足深度（`-Depth 10`）就完整回来 `{"a":{"b":{"c":{"d":1}}}}`，再经 ConvertFrom-Json 往返，`back.a.b.c.d = 1`。
 
-警告那条也有一句要留意：它每个对象只发一次（#13692 正文："The warning is only emitted once per object serialized"）——一个嵌套对象截断了好几处，也只看得到一行警告，别拿警告的条数去估截断了几处。
+警告那条也有一句要留意：它每个对象只发一次（#13692 正文："The warning is only emitted once per object serialized"）：一个嵌套对象截断了好几处，也只看得到一行警告，别拿警告的条数去估截断了几处。
 
 更隐蔽的是这份输出仍是合法 JSON：`json.loads`、jq 都不报错，只是 schema 里多出一个字符串字段；错误要等下游拿那个字段当对象往下挖才显形，而挖到的时候往往已经隔了好几层代码。
 
-截断处的字符串形态跟着对象类型变（实测）：pscustomobject 得到 `"@{d=1}"`，hashtable 得到类型名 `"System.Collections.Hashtable"`。这两种形态正是两类对象各自字符串插值的结果（`"$psobj"` → `@{d=1}`，`"$hashtable"` → `System.Collections.Hashtable`）——截断处的替换物就是对象的字符串形式。
+截断处的字符串形态跟着对象类型变（实测）：pscustomobject 得到 `"@{d=1}"`，hashtable 得到类型名 `"System.Collections.Hashtable"`。这两种形态正是两类对象各自字符串插值的结果（`"$psobj"` → `@{d=1}`，`"$hashtable"` → `System.Collections.Hashtable`）：截断处的替换物就是对象的字符串形式。
 
 ## 深度怎么数
 
@@ -39,9 +39,9 @@ contains d? False
 | 同上，`-Depth 3` | 完整保留 | 第三层刚好够 |
 | `@{a=@(@{b=@{c=@{d=1}}})}` | `"b": "System.Collections.Hashtable"` | 嵌套数组也占一层，截断点提前一级 |
 
-数组不是特例的例外：用 `-InputObject` 绑一个顶层数组，根（数组）同样不占深度，里面三层对象照样在默认深度截断；而管道形式 `$arr | ConvertTo-Json` 是另一回事——管道会把顶层数组展开，ConvertTo-Json 收到的不再是数组，输出完整、也没有警告（实测）。同一个数组，两种绑定方式两种结果。
+数组不是特例的例外：用 `-InputObject` 绑一个顶层数组，根（数组）同样不占深度，里面三层对象照样在默认深度截断；而管道形式 `$arr | ConvertTo-Json` 是另一回事：管道会把顶层数组展开，ConvertTo-Json 收到的不再是数组，输出完整、也没有警告（实测）。同一个数组，两种绑定方式两种结果。
 
-由此估 `-Depth` 时要数对象层数，不是数字段个数：三层对象加一堆标量字段，就要 `-Depth 3`；中间夹一层数组，再多算一层。截断处的形态还顺带是个类型指纹：`@{...}` 字面量造的 hashtable 变成类型名，`[pscustomobject]`、Select-Object、ConvertFrom-Json 产出的 pscustomobject 变成 `"@{...}"` 形态——看 JSON 里那个字符串长什么样，就知道被截断的对象原来是哪类。
+由此估 `-Depth` 时要数对象层数，不是数字段个数：三层对象加一堆标量字段，就要 `-Depth 3`；中间夹一层数组，再多算一层。截断处的形态还顺带是个类型指纹：`@{...}` 字面量造的 hashtable 变成类型名，`[pscustomobject]`、Select-Object、ConvertFrom-Json 产出的 pscustomobject 变成 `"@{...}"` 形态：看 JSON 里那个字符串长什么样，就知道被截断的对象原来是哪类。
 
 ## 两个壳的差别
 
@@ -55,9 +55,9 @@ contains d? False
 
 ## 默认值为什么是 2
 
-默认值不是拍脑袋定的。#13692 的正文写着："the default `-Depth` value is 2 to avoid recursion for objects like Services on Windows"——Windows 系统对象（服务、进程）的引用图又深又绕，照原样序列化会递归爆炸，所以默认值设成 2。后来加警告时，委员会选的也是折中：改默认值会动所有存量脚本的输出，警告只提醒、不改行为。代价落在普通用户的嵌套对象上：数据悄悄没了。
+默认值不是拍脑袋定的。#13692 的正文写着："the default `-Depth` value is 2 to avoid recursion for objects like Services on Windows"：Windows 系统对象（服务、进程）的引用图又深又绕，照原样序列化会递归爆炸，所以默认值设成 2。后来加警告时，委员会选的也是折中：改默认值会动所有存量脚本的输出，警告只提醒、不改行为。代价落在普通用户的嵌套对象上：数据悄悄没了。
 
-警告文案还会误导：它说「截断」，行为却是字符串替换——值还留在 JSON 里，只是 schema 里多了一个字符串字段，下游按对象读就炸。
+警告文案还会误导：它说「截断」，行为却是字符串替换：值还留在 JSON 里，只是 schema 里多了一个字符串字段，下游按对象读就炸。
 
 ## 怎么修与自查
 
@@ -68,13 +68,13 @@ $json = $obj | ConvertTo-Json -Depth 10
 if ($json -notmatch '"d"') { throw "关键字段缺失，深度可能不够" }
 ```
 
-或者往返一次验类型：ConvertFrom-Json 之后 `$back.a.b.c.d` 应该是数字，不是字符串。对象若来自 ConvertFrom-Json 或 API 响应，字段名是已知的一组，自查不如写成必留字段白名单，比盯单个键稳。7 上别把警告静音——有些脚本全局设 `$WarningPreference` 或传 `-WarningAction SilentlyContinue`，警告看不见了、截断照旧发生；这条警告是 5.1 给不了你的唯一信号。
+或者往返一次验类型：ConvertFrom-Json 之后 `$back.a.b.c.d` 应该是数字，不是字符串。对象若来自 ConvertFrom-Json 或 API 响应，字段名是已知的一组，自查不如写成必留字段白名单，比盯单个键稳。7 上别把警告静音：有些脚本全局设 `$WarningPreference` 或传 `-WarningAction SilentlyContinue`，警告看不见了、截断照旧发生；这条警告是 5.1 给不了你的唯一信号。
 
 ConvertFrom-Json 那侧没有自己的坑：单元素数组、空数组在两壳都保持数组形态（实测 `items is array? True`，空数组也不塌成 `$null`）；它也不静默截断，六层嵌套的 JSON 两壳默认都解析得完整（5.1 根本没有 -Depth 参数，7 后来才加）。坑只在序列化这侧。
 
 ## 判据
 
-`ConvertTo-Json` 的 `-Depth` 默认 2：第三层往下的对象不报错、不丢弃，换成字符串（pscustomobject 变 `"@{...}"`，hashtable 变类型名），**5.1 连警告都没有**。给 -Depth 留足余量，5.1 上别指望工具提醒——自己验关键字段。
+`ConvertTo-Json` 的 `-Depth` 默认 2：第三层往下的对象不报错、不丢弃，换成字符串（pscustomobject 变 `"@{...}"`，hashtable 变类型名），**5.1 连警告都没有**。给 -Depth 留足余量，5.1 上别指望工具提醒：自己验关键字段。
 
 ---
 

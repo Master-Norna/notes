@@ -62,7 +62,7 @@ Time(
 )
 ```
 
-`isoformat()` is Python's format. [Its documentation](https://docs.python.org/3/library/datetime.html#datetime.time.isoformat) says an offset is appended whenever `tzinfo` is not `None` — exactly the segment a TOML Local Time does not have. A few lines above in `item()`, the `datetime` branch writes `value.isoformat().replace("+00:00", "Z")`; the `time` branch is plain `value.isoformat()`, because it had no offset to replace.
+`isoformat()` is Python's format. [Its documentation](https://docs.python.org/3/library/datetime.html#datetime.time.isoformat) says an offset is appended whenever `tzinfo` is not `None`: exactly the segment a TOML Local Time does not have. A few lines above in `item()`, the `datetime` branch writes `value.isoformat().replace("+00:00", "Z")`; the `time` branch is plain `value.isoformat()`, because it had no offset to replace.
 
 There is a second site: `Time._new()`, which `replace()` goes through, where `raw` is likewise `result.isoformat()`.
 
@@ -77,7 +77,7 @@ Several places write the same `isoformat()`, and they did not go in on the same 
 | 2022-04-16 | [`5118514`](https://github.com/python-poetry/tomlkit/commit/5118514fa1f193ff92c3d26b4d4da2f0a94f70e2) ([#189](https://github.com/python-poetry/tomlkit/pull/189)) | `Time._new()` | `raw = result.isoformat()` |
 | 2026-09-30 | [`ce8f8ee`](https://github.com/python-poetry/tomlkit/commit/ce8f8ee982411c4afef5cfb90df7313cc5f7d779) | both sites switch to `_format_time()` | no longer reads `tzinfo` |
 
-The first commit is two days older than 0.1.0 (PyPI dates 0.1.0 to 2018-07-10), so the first release on PyPI already carried it; the last to carry it was 0.15.1 (2026-07-17). Opening the wheels at both ends: 0.1.0's `tomlkit/api.py` line 162 is `return time(value.isoformat())`, and 0.15.1's `tomlkit/items.py` line 208 is still `value.isoformat()` — eight years changed the package name, the file name and the line number, not the expression.
+The first commit is two days older than 0.1.0 (PyPI dates 0.1.0 to 2018-07-10), so the first release on PyPI already carried it; the last to carry it was 0.15.1 (2026-07-17). Opening the wheels at both ends: 0.1.0's `tomlkit/api.py` line 162 is `return time(value.isoformat())`, and 0.15.1's `tomlkit/items.py` line 208 is still `value.isoformat()`. Eight years changed the package name, the file name and the line number, not the expression.
 
 The day it was first written, the package was still called `tomllib`: the `datetime` branch already carried `.replace("+00:00", "Z")`, and the `time` branch was plain `value.isoformat()`. Ten days later the dispatch moved into `tomlkit/items.py` and the code was carried over as it stood. The second site came three years later, when `Time` gained `replace()` and `_new()`, and the same `raw = result.isoformat()` was written once more.
 
@@ -124,7 +124,7 @@ It reads hours, minutes, seconds and microseconds; it never reads `tzinfo`. A no
 
 Only the first two of those paths render `raw` on the spot; a `Time` from `parse()` carries the source text and `dumps()` copies it. So the patch only has to touch the first two, and the third appears in the tests only to confirm it was not touched.
 
-The parser was left alone. `parse("t = 07:32:00+02:00")` raises `InvalidTimeError` before and after — that syntax does not exist in TOML, and the library should not invent one. Round-tripping means "what was read is what is written"; these two sites are not round-tripping, they are inventing text from a Python object, so only the inventing end needed fixing.
+The parser was left alone. `parse("t = 07:32:00+02:00")` raises `InvalidTimeError` before and after: that syntax does not exist in TOML, and the library should not invent one. Round-tripping means "what was read is what is written"; these two sites are not round-tripping, they are inventing text from a Python object, so only the inventing end needed fixing.
 
 ## Why not just drop the offset?
 
@@ -132,7 +132,7 @@ There are at least four ways to make that line legal, and they cost different th
 
 | Approach | What gets written | Where it gets stuck |
 |---|---|---|
-| Slice the offset off the result of `isoformat()` | `07:32:00` | You first have to find where the offset starts. `+00:00`, `-05:00`, an offset after microseconds — all of them need handling, which amounts to re-implementing Python's formatting rules and following them as they change |
+| Slice the offset off the result of `isoformat()` | `07:32:00` | You first have to find where the offset starts. `+00:00`, `-05:00`, an offset after microseconds: all of them need handling, which amounts to re-implementing Python's formatting rules and following them as they change |
 | Raise whenever `tzinfo` is not `None` | no text | `item()` fails at construction, blocking even uses that never dump to a file; TOML cannot represent an offset, but that does not mean a Python object cannot carry one |
 | Convert to UTC first | `07:32:00+00:00` | UTC is an offset too, and a Local Time still will not take it; converting to naive changes the value silently |
 | Invent a date and write an Offset Date-Time | `1970-01-01T07:32:00+02:00` | The date is made up, and the type silently changes from `time` to `datetime` |
@@ -159,7 +159,7 @@ What changed is "build a `Time` from a Python object", so inputs that can reach 
 | `parse()` then `dumps()` unchanged | `t = 07:32:00.123450` | same | text read in is kept verbatim |
 | `parse()` then `replace(minute=33)` | `t = 07:33:00.123450` | `t = 07:33:00.12345` | changing a field re-renders |
 
-The PR description's line "Naive times are byte-for-byte unchanged" holds for whole seconds; a naive time with microseconds ending in zero comes out a few characters shorter — it still reads back as the same `time(7, 32, 0, 123450)`. That cell is measured, and the PR's summary line does not mention it.
+The PR description's line "Naive times are byte-for-byte unchanged" holds for whole seconds; a naive time with microseconds ending in zero comes out a few characters shorter. It still reads back as the same `time(7, 32, 0, 123450)`. That cell is measured, and the PR's summary line does not mention it.
 
 The `datetime` column is all "same", because an Offset Date-Time accepts an offset and there is no error to fix there. The one difference that survives between the versions is cosmetic: `item()` writes UTC as `Z`, `replace()` writes `+00:00`; both are legal, and both versions do it.
 
@@ -187,7 +187,7 @@ PASS: parent writes 07:32:00+02:00 and cannot parse its own output; merge writes
 
 The assertions map to each line of that output, not merely to "did it raise": before the fix it must write the offset and fail to read it back; after, it must read back exactly; whole-second naive times must stay byte-for-byte; and both `datetime` paths plus the parsed-then-dumped text must not move a single character.
 
-The same output has a `boundary cases` section after it, which is the table above. `--json` prints the full report, `--output PATH` saves one, and `--emit DIR` has each version write a TOML file, with an extra legal sample from the merged version — the next section uses it.
+The same output has a `boundary cases` section after it, which is the table above. `--json` prints the full report, `--output PATH` saves one, and `--emit DIR` has each version write a TOML file, with an extra legal sample from the merged version: the next section uses it.
 
 ## Who hits it
 
@@ -201,7 +201,7 @@ start = time(23, 30, tzinfo=timezone.utc)
 open("schedule.toml", "w", encoding="utf-8").write(dumps({"start": item(start)}))
 ```
 
-Before the fix it writes `start = 23:30:00+00:00`; the merged version writes `start = 23:30:00` (both run from the source snapshots). **The first failure is not at write time but at the next read**: `tomllib` reports `Expected newline or end of document after a statement (at line 1, column 17)`, and tomlkit raises `InvalidTimeError`. The writer saw a config saved successfully; the reader gets a syntax error — and the exception points at the document, not at the library.
+Before the fix it writes `start = 23:30:00+00:00`; the merged version writes `start = 23:30:00` (both run from the source snapshots). **The first failure is not at write time but at the next read**: `tomllib` reports `Expected newline or end of document after a statement (at line 1, column 17)`, and tomlkit raises `InvalidTimeError`. The writer saw a config saved successfully; the reader gets a syntax error, and the exception points at the document, not at the library.
 
 A naive `time(23, 30)` is written as `start = 23:30:00` by both versions, byte for byte. The same goes for `fold`: [its meaning](https://docs.python.org/3/library/datetime.html#datetime.time.fold) is the second occurrence of a wall time when daylight saving falls back, a property of the Python object, and neither version writes it into the text.
 
@@ -209,7 +209,7 @@ A naive `time(23, 30)` is written as `start = 23:30:00` by both versions, byte f
 
 The first is bytes. Take the "microsecond `123450`, naive" row: before, `07:32:00.123450`; after, `07:32:00.12345`, two characters shorter. It still reads back as `time(7, 32, 0, 123450)`, so the value is unchanged; but if your tests compare text snapshots, or something downstream compares bytes, the upgrade will show a diff.
 
-The second is meaning. `+02:00` no longer reaches the file, and the `Time` that `parse()` returns has `tzinfo = None`. If the offset was merely something the object happened to carry, nothing is lost. If it was part of the value — 23:30 meaning 23:30 UTC, say — a Local Time cannot hold it. That case wants an Offset Date-Time with a date, or a UTC timestamp stored as a number or string and converted on read. **The patch fixes syntax, not that semantic problem.**
+The second is meaning. `+02:00` no longer reaches the file, and the `Time` that `parse()` returns has `tzinfo = None`. If the offset was merely something the object happened to carry, nothing is lost. If it was part of the value (23:30 meaning 23:30 UTC, say), a Local Time cannot hold it. That case wants an Offset Date-Time with a date, or a UTC timestamp stored as a number or string and converted on read. **The patch fixes syntax, not that semantic problem.**
 
 No flag switches the old rendering back. Staying on 0.15.1 means not handing a tz-aware `time` to `item()` or `replace()`: convert it to naive yourself, or store a string.
 
@@ -247,7 +247,7 @@ emitted/parent.toml: tomllib rejects this file: TOMLDecodeError: Expected newlin
 
 `legal.toml` contains two easily-mistaken forms and neither is reported: `note = "07:32:00+02:00"` is a string, and `stamp = 1979-05-27T07:32:00+02:00` is a legal Offset Date-Time. The scanner reports `file:line:column` and exits with 1 on a hit or when `tomllib` rejects a file.
 
-**The upgrade only guarantees that what is written from now on is right. A file already broken is not read back by 0.15.2 either** — the parser's attitude to `t = 07:32:00+02:00` is the same in both versions, `InvalidTimeError`. Those six characters have to be deleted by hand, at the position the scanner gives. If the TOML is generated by a program, the cheaper route is to upgrade and re-run the generator; the scanner is there to tell you which files a person still has to look at.
+**The upgrade only guarantees that what is written from now on is right. A file already broken is not read back by 0.15.2 either**: the parser's attitude to `t = 07:32:00+02:00` is the same in both versions, `InvalidTimeError`. Those six characters have to be deleted by hand, at the position the scanner gives. If the TOML is generated by a program, the cheaper route is to upgrade and re-run the generator; the scanner is there to tell you which files a person still has to look at.
 
 ## The conflict came from next door
 
@@ -273,12 +273,12 @@ def _new(self, result: time) -> Time:
 parse(dumps({"t": item(t)}))["t"]     # 07:32:00
 ```
 
-It reads back now. What comes back is `07:32:00`, and its `tzinfo` is `None` — that line of text never carried the information.
+It reads back now. What comes back is `07:32:00`, and its `tzinfo` is `None`; that line of text never carried the information.
 
 The [0.15.2 release notes](https://github.com/python-poetry/tomlkit/releases/tag/0.15.2) list #613 explicitly, and the [CHANGELOG](https://github.com/python-poetry/tomlkit/blob/0.15.2/CHANGELOG.md) entry reads "Fix a tz-aware `datetime.time` rendering with a UTC offset …; it now renders as a local time". Re-running against the published wheel `tomlkit-0.15.2-py3-none-any.whl` (unpacked and put on `sys.path`) gives output identical to the merged tree: `version: 0.15.2`, `as_string: 07:32:00`, `document: t = 07:32:00`, `parsed: 07:32:00`.
 
 The test upstream added for this behaviour is at [`tests/test_items.py` line 847](https://github.com/python-poetry/tomlkit/blob/ce8f8ee982411c4afef5cfb90df7313cc5f7d779/tests/test_items.py#L847): `item()` gives `07:32:00`, which `parse` returns as `time(7, 32)`; `replace(hour=13)` gives `13:32:00`, which reads back as `time(13, 32)`. It covers those two exits.
 
-So this is not a fix that deletes legal information. A TOML Local Time never had room for an offset; the library used to force it in. Now the extra part stays on the Python object and does not reach the file. To carry a zone, you write an Offset Date-Time with a date — a different type.
+So this is not a fix that deletes legal information. A TOML Local Time never had room for an offset; the library used to force it in. Now the extra part stays on the Python object and does not reach the file. To carry a zone, you write an Offset Date-Time with a date (a different type).
 
 The commits, PRs, spec, Python docs and release notes in this piece were checked against the links above; the release dates come from PyPI's [`tomlkit` JSON API](https://pypi.org/pypi/tomlkit/json) (queried 2026-11-05; latest 0.15.2, requires Python 3.9+).

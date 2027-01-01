@@ -52,7 +52,7 @@ curl.exe Application C:\WINDOWS\system32\curl.exe
 | `where` | Alias → `Where-Object` (plus `where.exe`) | same |
 | `sort` | Alias → `Sort-Object` | same |
 
-`where` is still an alias in both, and `where.exe` exists alongside it. `where powershell` prints nothing at all in 5.1 — `Where-Object` treats `powershell` as a property name and compares against it; `where.exe powershell` is what lists the executable's path. `where.exe python` on this machine prints both interpreters on PATH:
+`where` is still an alias in both, and `where.exe` exists alongside it. `where powershell` prints nothing at all in 5.1: `Where-Object` treats `powershell` as a property name and compares against it; `where.exe powershell` is what lists the executable's path. `where.exe python` on this machine prints both interpreters on PATH:
 
 ```
 E:\聊天记录\.yan\环境\py\Scripts\python.exe
@@ -61,11 +61,11 @@ D:\Program Files\python.exe
 
 To find out which program a name runs, `where.exe` is more direct than `Get-Command`: `Get-Command` answers "what will PowerShell resolve this to", `where.exe` answers "what is on PATH".
 
-`Invoke-WebRequest` and curl do not share parameters. curl's `-o file` is `-OutFile file`, `-H "K: V"` is `-Headers @{K='V'}`, `-X POST` is `-Method Post`. Paste curl's flags in and 5.1 ends in a binding failure while 7 hands them to `curl.exe` — neither side is half right; each reads the same characters by its own grammar.
+`Invoke-WebRequest` and curl do not share parameters. curl's `-o file` is `-OutFile file`, `-H "K: V"` is `-Headers @{K='V'}`, `-X POST` is `-Method Post`. Paste curl's flags in and 5.1 ends in a binding failure while 7 hands them to `curl.exe`. Neither side is half right; each reads the same characters by its own grammar.
 
 The two commands also return different things. `Invoke-WebRequest` returns an object: `StatusCode` is 200, `Content` is 577 characters of HTML, `Headers` is keyed. `curl.exe` writes the HTML to stdout as a string or bytes. One can be piped into a property lookup, the other has to be parsed. Which one you pick is part of the script's interface, not just its name.
 
-`Get-Alias` in 5.1 also shows `ls`, `cat`, `rm`, `cp`, `mv`, `kill`, `ps`, `tee`, `select`, `foreach` — short names for interactive use. A script that uses them makes the reader substitute once in their head and again when it crosses platforms. Full names cost a few characters and save both passes.
+`Get-Alias` in 5.1 also shows `ls`, `cat`, `rm`, `cp`, `mv`, `kill`, `ps`, `tee`, `select`, `foreach`: short names for interactive use. A script that uses them makes the reader substitute once in their head and again when it crosses platforms. Full names cost a few characters and save both passes.
 
 ## The name goes through the resolver; the program comes last
 
@@ -102,7 +102,7 @@ Remove-Item Alias:curl
 
 After that `curl` resolves as an Application and `-sS` works. Nothing is written to disk; closing the window restores it. That fixes the current session, not the script on someone else's machine.
 
-`Set-Alias` to point the name at `curl.exe` behaves differently in the two versions. In 7, `Set-Alias curl curl.exe` just works — a new alias shadowing an application. In 5.1 the same line fails:
+`Set-Alias` to point the name at `curl.exe` behaves differently in the two versions. In 7, `Set-Alias curl curl.exe` just works: a new alias shadowing an application. In 5.1 the same line fails:
 
 ```
 The AllScope option cannot be removed from the alias 'curl'.
@@ -110,7 +110,7 @@ The AllScope option cannot be removed from the alias 'curl'.
 
 The built-in `curl` alias carries `AllScope`, so it cannot be repointed in place; `Remove-Item Alias:curl` has to come first. An alias is not an ordinary variable, and its options take part in resolution. `(Get-Command curl).Options` shows `AllScope` in 5.1 and nothing in 7.
 
-`-NoProfile` only skips the user profile; built-in aliases stay. Every test above ran with `-NoProfile`, and 5.1's `curl` still resolved to `Invoke-WebRequest` — aliases are created when the engine initialises, not by a profile.
+`-NoProfile` only skips the user profile; built-in aliases stay. Every test above ran with `-NoProfile`, and 5.1's `curl` still resolved to `Invoke-WebRequest`: aliases are created when the engine initialises, not by a profile.
 
 `Get-Alias` counts 153 entries here in 5.1 and 135 in 7, including module-loaded ones; that is not the default table. The few dozen that exist at session start are the ones that matter. The count moves with modules, so `Get-Command` is the more reliable check.
 
@@ -149,10 +149,10 @@ curl.exe -sSL -o tool.zip https://example.com/tool.zip
 (Get-FileHash tool.zip -Algorithm SHA256).Hash
 ```
 
-Both lines run on 5.1 and 7 as long as `curl.exe` is on PATH — shipped since Windows 10 build 17063 at `C:\Windows\System32\curl.exe` (Microsoft's January 2018 announcement, [Tar and Curl Come to Windows!](https://devblogs.microsoft.com/commandline/tar-and-curl-come-to-windows/)). `Invoke-WebRequest -OutFile` downloads too, but 5.1 parses through the IE engine by default and needs an explicit `-UseBasicParsing`; 7 already defaults to basic parsing.
+Both lines run on 5.1 and 7 as long as `curl.exe` is on PATH: shipped since Windows 10 build 17063 at `C:\Windows\System32\curl.exe` (Microsoft's January 2018 announcement, [Tar and Curl Come to Windows!](https://devblogs.microsoft.com/commandline/tar-and-curl-come-to-windows/)). `Invoke-WebRequest -OutFile` downloads too, but 5.1 parses through the IE engine by default and needs an explicit `-UseBasicParsing`; 7 already defaults to basic parsing.
 
 `ps` is the same story. Both versions alias `ps` to `Get-Process` and `kill` to `Stop-Process`; on pwsh on Linux, `ps` should be the system program. Writing `ps` or `Get-Process` decides whether the script means the same thing on both platforms.
 
 ## Ask what a name is before scripting it
 
-Across versions and machines, `curl` is not a precise enough name. `#requires -Version 7` blocks a version, not a name resolution; within a single 7.x, a profile or a function can still change what `curl` means. Before writing the line, run `Get-Command curl`: if `CommandType` is `Alias`, the name points at something else and `Definition` says what. Want curl's behaviour, write `curl.exe`; want PowerShell objects, use `Invoke-WebRequest`'s own parameters. The two grammars do not mix, and when they are mixed the name in the error message is often not the program you had in mind — the name goes through the resolver before any program gets a turn.
+Across versions and machines, `curl` is not a precise enough name. `#requires -Version 7` blocks a version, not a name resolution; within a single 7.x, a profile or a function can still change what `curl` means. Before writing the line, run `Get-Command curl`: if `CommandType` is `Alias`, the name points at something else and `Definition` says what. Want curl's behaviour, write `curl.exe`; want PowerShell objects, use `Invoke-WebRequest`'s own parameters. The two grammars do not mix, and when they are mixed the name in the error message is often not the program you had in mind: the name goes through the resolver before any program gets a turn.

@@ -1,6 +1,6 @@
 # vLLM's `gpu-memory-utilization 0.92` is not 92%: a 20 GB ledger on a 2080 Ti
 
-Four 22 GB 2080 Ti cards, a dense 27B model in FP8. The startup log reports a KV pool of 694,181 tokens. Each card actually holds 20,473 MiB out of a 22,528 MiB ceiling — about 2 GB short.
+Four 22 GB 2080 Ti cards, a dense 27B model in FP8. The startup log reports a KV pool of 694,181 tokens. Each card actually holds 20,473 MiB out of a 22,528 MiB ceiling, about 2 GB short.
 
 That 20 GB is not all KV. Weights take about 6.9 GiB first, KV takes 10.6 GiB, and roughly 2.7 GiB go to activations, CUDA graphs, linear-attention state and communication buffers. `--gpu-memory-utilization 0.92` bounds the sum of all of them, not "92% of memory for KV".
 
@@ -64,10 +64,10 @@ That "2.65×" says the pool holds 2.65 full-length requests, not that eight stre
 
 20,473 − 6,914 − 10,847 = 2,712 MiB. It is not one item; at least these are in it:
 
-- forward activations — `--max-num-batched-tokens 3200`, computed per batch during prefill;
-- CUDA graphs — `cudagraph_mode: PIECEWISE`, six sizes captured: 4, 8, 12, 16, 24, 32, one graph each;
-- fixed state for linear attention — 48 layers, `--mamba-cache-mode align` rounds it to blocks, tied to concurrency rather than token count;
-- communication buffers — TP4 allreduces on every layer, and NCCL keeps its own buffers;
+- forward activations: `--max-num-batched-tokens 3200`, computed per batch during prefill;
+- CUDA graphs (`cudagraph_mode: PIECEWISE`), six sizes captured: 4, 8, 12, 16, 24, 32, one graph each;
+- fixed state for linear attention: 48 layers, `--mamba-cache-mode align` rounds it to blocks, tied to concurrency rather than token count;
+- communication buffers: TP4 allreduces on every layer, and NCCL keeps its own buffers;
 - allocator slack and fragmentation.
 
 These do not separate, and vLLM does not report them item by item. The only checkable number is the total: compute weights and KV, and everything left over lands here.
@@ -80,7 +80,7 @@ Which means "86,800 per stream for eight streams" is the floor without prefix re
 
 ## 0.92 bounds the total
 
-`--gpu-memory-utilization` means "at most this fraction of memory may be used by the vLLM process", weights, activations and KV pool included. 0.92 × 22,528 = 20,726 MiB is the ceiling; measured 20,473 MiB, 253 MiB below — headroom that was not consumed.
+`--gpu-memory-utilization` means "at most this fraction of memory may be used by the vLLM process", weights, activations and KV pool included. 0.92 × 22,528 = 20,726 MiB is the ceiling; measured 20,473 MiB, 253 MiB below: headroom that was not consumed.
 
 It does not promise KV a fixed share of that. At the same 0.92, more weights mean less KV.
 
@@ -116,4 +116,4 @@ To judge how long a context a card can serve, the order is fixed: weights, then 
 
 Weights come from the model file size and precision, divided by TP; KV from the full-attention layer count, KV heads, head_dim and KV precision, divided by TP; what is left is the pool. `gpu-memory-utilization` decides only how much the process may use in total, never how much of that goes to KV.
 
-The ledger on this four-card machine: a 22,528 MiB ceiling, a 20,726 MiB budget at 0.92, 6,900 MiB of weights, 10,847 MiB of KV, 2,700 MiB for the rest. Get any one of the three sums wrong and the pool will not match the log — and when it does not, check the weight unit first (GB or GiB), then how many layers the KV counted.
+The ledger on this four-card machine: a 22,528 MiB ceiling, a 20,726 MiB budget at 0.92, 6,900 MiB of weights, 10,847 MiB of KV, 2,700 MiB for the rest. Get any one of the three sums wrong and the pool will not match the log; and when it does not, check the weight unit first (GB or GiB), then how many layers the KV counted.

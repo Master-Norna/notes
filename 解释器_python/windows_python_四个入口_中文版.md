@@ -72,7 +72,7 @@ executable = D:\Program Files\python.exe
 command = D:\Program Files\python.exe -m venv E:\项目\天籁\.venv
 ```
 
-第二份说明了一件容易看错的事：`D:\Program Files\python.exe`（3.11.6）在这台机器上不是「多装的一份 Python」，它是另一个 venv 的地基。`home` 记的是绝对路径，venv 目录里又没有 `python311.dll` 和 `Lib\os.py`，这层依赖是硬的——venv 目录随手能重建，`home` 指的那份 base 不能挪。
+第二份说明了一件容易看错的事：`D:\Program Files\python.exe`（3.11.6）在这台机器上不是「多装的一份 Python」，它是另一个 venv 的地基。`home` 记的是绝对路径，venv 目录里又没有 `python311.dll` 和 `Lib\os.py`，这层依赖是硬的：venv 目录随手能重建，`home` 指的那份 base 不能挪。
 
 同理，主力的 3.12 也不是 `E:\聊天记录\.yan\环境\py` 里那份，而是 `…\python\cpython-3.12-windows-x86_64-none` 里那份。venv 是壳，base 才是解释器。
 
@@ -113,7 +113,7 @@ or set environment variable PYLAUNCHER_ALLOW_INSTALL to use winget
 or open the Microsoft Store to the requested version.
 ```
 
-3.12 就在这台机器上，正在当主力，launcher 说没有。它那张「已安装版本」表来自注册表，uv 装的那几份一份都不在里面；`PY_PYTHON=3.12` 回同样四行——`PY_PYTHON` 只是在这张表里挑，表里没有 3.12 就是没有。
+3.12 就在这台机器上，正在当主力，launcher 说没有。它那张「已安装版本」表来自注册表，uv 装的那几份一份都不在里面；`PY_PYTHON=3.12` 回同样四行：`PY_PYTHON` 只是在这张表里挑，表里没有 3.12 就是没有。
 
 表里只有两个 minor，机器上却有六份解释器，因为同一个 minor 可以有两份：3.11.6 在 `D:\Program Files`，3.11.16 在 uv 目录；3.13.14 在 `E:\python\Moonshell`，3.13.15 在 uv 目录。于是 `py -3.11` 与 `uv python find 3.11` 落到两个不同的 3.11，版本串也不同：前者 `3.11.6 (tags/v3.11.6:8b6ee5b, …) [MSC v.1935]`，后者 `3.11.16 (main, …) [MSC v.1944]`。按 `3.11` 搜路径能搜出两个结果，按 `3.11.6` 才是唯一的那一个。
 
@@ -133,7 +133,7 @@ cpython-3.10.21-windows-x86_64-none    E:\聊天记录\.yan\环境\python\cpytho
 
 五个路径、四个版本。3.12 出现两次：`环境\bin\python3.12.exe` 是 uv 的 shim，`环境\python\cpython-3.12-...\python.exe` 是真身。`环境\bin` 在 PATH 第 2 项，比 venv 还靠前，所以敲 `python3.12` 命中的是 shim，`python` 反而命中了第 3 项的 venv。
 
-shim 只负责转手：`python3.12 -c "import sys; print(sys.executable)"` 报的是真身 `…\cpython-3.12-windows-x86_64-none\python.exe`，`prefix` 与 `base_prefix` 相等——它不造 venv，直接把那一份完整的 3.12 跑起来。
+shim 只负责转手：`python3.12 -c "import sys; print(sys.executable)"` 报的是真身 `…\cpython-3.12-windows-x86_64-none\python.exe`，`prefix` 与 `base_prefix` 相等：它不造 venv，直接把那一份完整的 3.12 跑起来。
 
 uv 建的 venv 会在 `pyvenv.cfg` 里多留一行 `uv = 0.12.18`；天籁那份 cfg 里没有这一行，多的是 `executable` 与 `command`。
 
@@ -171,7 +171,7 @@ uv 建的 venv 会在 `pyvenv.cfg` 里多留一行 `uv = 0.12.18`；天籁那份
 
 `markdown` 与 `requests` 只装在主力 venv 里，换个入口就没了。这不是环境坏了：两个 Python 从来不共用一个库目录。
 
-`numpy` 那一行藏着第五个库目录。3.11.6 自己那份 `D:\Program Files\Lib\site-packages` 里没有 numpy，它是在 user site 里找到的：`C:\Users\25734\AppData\Roaming\Python\Python311\site-packages`。这个目录按 minor 分（`Python311`、`Python312`、`Python313`），同一台机器上所有 3.11 共用一份——uv 那份 3.11.16 看不到 `requests`，却看得到同一个 numpy，就是因为它俩落在同一个 user site 上。
+`numpy` 那一行藏着第五个库目录。3.11.6 自己那份 `D:\Program Files\Lib\site-packages` 里没有 numpy，它是在 user site 里找到的：`C:\Users\25734\AppData\Roaming\Python\Python311\site-packages`。这个目录按 minor 分（`Python311`、`Python312`、`Python313`），同一台机器上所有 3.11 共用一份：uv 那份 3.11.16 看不到 `requests`，却看得到同一个 numpy，就是因为它俩落在同一个 user site 上。
 
 venv 会把 user site 关掉：主力 3.12 与天籁 3.11 的 `site.ENABLE_USER_SITE` 都是 False。天籁那份 numpy 在它自己的 `Lib\site-packages` 里，与 user site 那份是两份文件、同一个版本 2.4.6，互不影响。
 
@@ -216,10 +216,10 @@ uv 认项目目录下的 `.python-version`，里面一行字，比如 `3.12`。`
 
 ## 三种对不上的场合
 
-装完 3.12，`py -3.12` 说没有——uv 装的版本不进注册表，这不算装坏。要用它就写绝对路径，或者用 `uv run`。
+装完 3.12，`py -3.12` 说没有：uv 装的版本不进注册表，这不算装坏。要用它就写绝对路径，或者用 `uv run`。
 
-脚本里写了 `py`——多数 CI 镜像里没有 launcher，同一个脚本在本地跑 3.12、在流水线上 `py: command not found`。同一台机器上有没有 `VIRTUAL_ENV`，它也会给两个版本。
+脚本里写了 `py`：多数 CI 镜像里没有 launcher，同一个脚本在本地跑 3.12、在流水线上 `py: command not found`。同一台机器上有没有 `VIRTUAL_ENV`，它也会给两个版本。
 
-`where python` 有两行——第一行那份坏了不会自动落到第二行，报的是第一行的错，第二行只是个影子。要确认第二行能不能用，得单独跑它的绝对路径。
+`where python` 有两行：第一行那份坏了不会自动落到第二行，报的是第一行的错，第二行只是个影子。要确认第二行能不能用，得单独跑它的绝对路径。
 
 `python -V` 回答版本；`sys.executable` 回答谁在跑；`sys.base_prefix` 回答它靠谁站着。三个一起看，四本账才对得上。

@@ -8,7 +8,7 @@ Together the three commands list six interpreters: 3.10.21, 3.11.6, 3.11.16, 3.1
 
 None of the three commands is wrong; they do not read the same ledger. PATH has one, the launcher has one (environment variables plus the registry), uv has one, and a venv has one more in `pyvenv.cfg`. All four together are what Python looks like on this machine.
 
-Of the four entry points, `python` and `python3.12` are literal translations of PATH — you type a name, it finds the first match — while `py` and uv look interpreters up in their own books. When one lands wrong it does not report an error, you get an import failure inside a Python that never had the package. Installing wrong is the same story: `pip install` goes into the main venv, and `py -3.11` sees none of it.
+Of the four entry points, `python` and `python3.12` are literal translations of PATH (you type a name, it finds the first match), while `py` and uv look interpreters up in their own books. When one lands wrong it does not report an error, you get an import failure inside a Python that never had the package. Installing wrong is the same story: `pip install` goes into the main venv, and `py -3.11` sees none of it.
 
 ## `python` hits the first match on PATH
 
@@ -43,7 +43,7 @@ Two different values mean a virtual environment is running. `prefix` is the venv
 
 The top level of a venv holds `Scripts`, `Lib`, `pyvenv.cfg` and the like, with no interpreter body. Ask `Test-Path` for two things and the venv has neither: no `Lib\os.py`, no `python312.dll`; point it at the base directory and both are True. The standard library and the runtime DLL live over there in the base; the `python.exe` in the venv gets nothing but a path.
 
-There are two kinds of shell, one per tool that made it. The main one was made by uv: `Scripts\python.exe` is 47,104 bytes, `环境\bin\python3.12.exe` is also 47,104 bytes, and the two files share a SHA-256 — the same program. Tianlai's was made by `python -m venv`: `Scripts\python.exe` is 270,616 bytes, a different shell, more than five times the size.
+There are two kinds of shell, one per tool that made it. The main one was made by uv: `Scripts\python.exe` is 47,104 bytes, `环境\bin\python3.12.exe` is also 47,104 bytes, and the two files share a SHA-256: the same program. Tianlai's was made by `python -m venv`: `Scripts\python.exe` is 270,616 bytes, a different shell, more than five times the size.
 
 `sys.executable` reports the shell, not the real thing. To know which CPython is running, read `base_prefix`.
 
@@ -72,7 +72,7 @@ executable = D:\Program Files\python.exe
 command = D:\Program Files\python.exe -m venv E:\项目\天籁\.venv
 ```
 
-The second one settles something easy to misread: `D:\Program Files\python.exe` (3.11.6) is not "one more Python installed on this machine" — it is the base of another venv. `home` records an absolute path, and the venv directory has neither `python311.dll` nor `Lib\os.py`, so the dependency is hard: the venv directory can be rebuilt at will, the base that `home` names cannot be moved.
+The second one settles something easy to misread: `D:\Program Files\python.exe` (3.11.6) is not "one more Python installed on this machine"; it is the base of another venv. `home` records an absolute path, and the venv directory has neither `python311.dll` nor `Lib\os.py`, so the dependency is hard: the venv directory can be rebuilt at will, the base that `home` names cannot be moved.
 
 By the same token, the main 3.12 is not the one inside `E:\聊天记录\.yan\环境\py` but the one under `…\python\cpython-3.12-windows-x86_64-none`. The venv is a shell; the base is the interpreter.
 
@@ -113,7 +113,7 @@ or set environment variable PYLAUNCHER_ALLOW_INSTALL to use winget
 or open the Microsoft Store to the requested version.
 ```
 
-3.12 is on this machine, is the main interpreter, and the launcher says it is not there. Its "installed versions" table comes from the registry, and not one version uv installed is in it; `PY_PYTHON=3.12` returns the same four lines — `PY_PYTHON` only picks from that table, and with no 3.12 in the table there is nothing to pick.
+3.12 is on this machine, is the main interpreter, and the launcher says it is not there. Its "installed versions" table comes from the registry, and not one version uv installed is in it; `PY_PYTHON=3.12` returns the same four lines; `PY_PYTHON` only picks from that table, and with no 3.12 in the table there is nothing to pick.
 
 The table holds two minors while the machine has six interpreters, because one minor can exist twice: 3.11.6 under `D:\Program Files`, 3.11.16 in the uv directory; 3.13.14 under `E:\python\Moonshell`, 3.13.15 in the uv directory. So `py -3.11` and `uv python find 3.11` land on two different 3.11s, with different version strings: the former `3.11.6 (tags/v3.11.6:8b6ee5b, …) [MSC v.1935]`, the latter `3.11.16 (main, …) [MSC v.1944]`. Searching paths for `3.11` gives two hits; only `3.11.6` is unique.
 
@@ -133,7 +133,7 @@ cpython-3.10.21-windows-x86_64-none    E:\聊天记录\.yan\环境\python\cpytho
 
 Five paths, four versions. 3.12 appears twice: `环境\bin\python3.12.exe` is a uv shim, `环境\python\cpython-3.12-...\python.exe` is the real thing. `环境\bin` is second on PATH, ahead of the venv, so typing `python3.12` hits the shim while `python` hits the venv in third place.
 
-The shim only passes the buck: `python3.12 -c "import sys; print(sys.executable)"` reports the real thing, `…\cpython-3.12-windows-x86_64-none\python.exe`, with `prefix` equal to `base_prefix` — it creates no venv, it just runs that complete 3.12.
+The shim only passes the buck: `python3.12 -c "import sys; print(sys.executable)"` reports the real thing, `…\cpython-3.12-windows-x86_64-none\python.exe`, with `prefix` equal to `base_prefix`; it creates no venv, it just runs that complete 3.12.
 
 A uv-created venv leaves one extra line in `pyvenv.cfg`, `uv = 0.12.18`; Tianlai's cfg has no such line, but does have `executable` and `command`.
 
@@ -165,13 +165,13 @@ The four ledgers come down to one thing in the end: which library an `import` re
 
 | Package | `python` (3.12.14 venv) | `py -3.11` (3.11.6) | uv 3.11.16 | uv 3.13.15 |
 | --- | --- | --- | --- | --- |
-| `markdown` | `…\环境\py\Lib\site-packages` | — | — | — |
-| `requests` | `…\环境\py\Lib\site-packages` | — | — | — |
-| `numpy` | `…\环境\py\Lib\site-packages` | `%APPDATA%\Python\Python311\site-packages` | same directory | — |
+| `markdown` | `…\环境\py\Lib\site-packages` | none | none | none |
+| `requests` | `…\环境\py\Lib\site-packages` | none | none | none |
+| `numpy` | `…\环境\py\Lib\site-packages` | `%APPDATA%\Python\Python311\site-packages` | same directory | none |
 
 `markdown` and `requests` are installed only in the main venv; change entry point and they are gone. The environment is not broken: the two Pythons never shared a library directory.
 
-The `numpy` row hides a fifth library directory. 3.11.6 has no numpy in its own `D:\Program Files\Lib\site-packages`; it found it in the user site, `C:\Users\25734\AppData\Roaming\Python\Python311\site-packages`. That directory is split by minor (`Python311`, `Python312`, `Python313`), and every 3.11 on the machine shares one copy — uv's 3.11.16 cannot see `requests` yet sees the same numpy, because the two land on the same user site.
+The `numpy` row hides a fifth library directory. 3.11.6 has no numpy in its own `D:\Program Files\Lib\site-packages`; it found it in the user site, `C:\Users\25734\AppData\Roaming\Python\Python311\site-packages`. That directory is split by minor (`Python311`, `Python312`, `Python313`), and every 3.11 on the machine shares one copy: uv's 3.11.16 cannot see `requests` yet sees the same numpy, because the two land on the same user site.
 
 A venv switches the user site off: `site.ENABLE_USER_SITE` is False for both the main 3.12 and Tianlai's 3.11. Tianlai's numpy sits in its own `Lib\site-packages`, two files of the same version 2.4.6 as the user-site copy, independent of each other.
 
@@ -203,7 +203,7 @@ python -c "import site; print(site.ENABLE_USER_SITE); print(site.getusersitepack
 Then check three things:
 
 - Is the first line of `where python` the `sys.executable` that `python -c` printed?
-- Are `sys.prefix` and `sys.base_prefix` equal — a difference means a venv;
+- Are `sys.prefix` and `sys.base_prefix` equal (a difference means a venv);
 - Does `py -0p` list the version you just installed? If not, revisit the registry section.
 
 All three matching means the four entry points keep one ledger; one mismatching means the package went into a copy you are not looking at.
@@ -216,10 +216,10 @@ For scripts uv does not manage, write the interpreter's full path. Failing that,
 
 ## Three ways they fail to line up
 
-Install 3.12 and `py -3.12` says it is missing — versions uv installs never reach the registry, and this is not a broken install. To use it, write the absolute path, or use `uv run`.
+Install 3.12 and `py -3.12` says it is missing: versions uv installs never reach the registry, and this is not a broken install. To use it, write the absolute path, or use `uv run`.
 
-A script says `py` — most CI images have no launcher, so the same script runs 3.12 locally and dies with `py: command not found` in the pipeline. On one machine, whether `VIRTUAL_ENV` is set also gives it two different versions.
+A script says `py`: most CI images have no launcher, so the same script runs 3.12 locally and dies with `py: command not found` in the pipeline. On one machine, whether `VIRTUAL_ENV` is set also gives it two different versions.
 
-`where python` returns two lines — if the first one is broken it does not fall back to the second; you get the first one's error, the second is only a shadow. To know whether the second works, run its absolute path.
+`where python` returns two lines: if the first one is broken it does not fall back to the second; you get the first one's error, the second is only a shadow. To know whether the second works, run its absolute path.
 
 `python -V` answers the version; `sys.executable` answers who is running; `sys.base_prefix` answers what it stands on. Read all three and the four ledgers line up.

@@ -8,7 +8,7 @@ ValueError: negative seek value -257
 
 文件里写的是 −256，错误消息说的是 −257。差的那 1 不是笔误，它指出了哪一行先碰到这个值。
 
-`startxref` 后面的数字是 xref 表的字节偏移。[ISO 32000-1 的 §7.5.5](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf) 把它定义为"从文件开头算起的字节偏移"——偏移是相对文件头量的，负数没有落点。复现用的样例一共 431 字节，xref 表在 256，`startxref` 这个关键字本身在 411。pypdf 读到这个数，并不直接 `seek` 过去——它先往回退一个字节，看 xref 前面是不是空白。256 退到 255，落在文件里；−256 退到 −257，落在文件开头之前 257 个字节。
+`startxref` 后面的数字是 xref 表的字节偏移。[ISO 32000-1 的 §7.5.5](https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf) 把它定义为"从文件开头算起的字节偏移"：偏移是相对文件头量的，负数没有落点。复现用的样例一共 431 字节，xref 表在 256，`startxref` 这个关键字本身在 411。pypdf 读到这个数，并不直接 `seek` 过去：它先往回退一个字节，看 xref 前面是不是空白。256 退到 255，落在文件里；−256 退到 −257，落在文件开头之前 257 个字节。
 
 ![同样一次读取，指针的两个落点；以及同一个值流向的三个去处](assets/startxref-map.png)
 
@@ -20,7 +20,7 @@ ValueError: negative seek value -257
 - [`_read_xref_tables_and_trailers()`](https://github.com/py-pdf/pypdf/blob/b78c2aa5301ee4fb1ee024b9838923945ab357b6/pypdf/_reader.py#L1090) 执行 `stream.seek(startxref)`，真正去读表；
 - writer 走增量更新时，[`_write_increment()`](https://github.com/py-pdf/pypdf/blob/91a73b5e8e9701efdad26b865964c2a53cb110b3/pypdf/_writer.py#L1519-L1520) 把它原样写进 trailer 的 `/Prev`。
 
-`int(b"-256")` 是合法的。`seek(-256)` 也是合法的 Python 调用——它只是把位置放到文件外面。所以第一个 `seek()` 在 −257 上抛 `ValueError`；就算绕过它，第二个会在 −256 上抛同样的错。第三个去处更远一点：读不进来的文件走不到 writer，但只要 `self._startxref` 是负数，写出去的 `/Prev` 就会是同一个数，而规范里的 `/Prev` 同样是"从文件开头算起的字节偏移"。
+`int(b"-256")` 是合法的。`seek(-256)` 也是合法的 Python 调用：它只是把位置放到文件外面。所以第一个 `seek()` 在 −257 上抛 `ValueError`；就算绕过它，第二个会在 −256 上抛同样的错。第三个去处更远一点：读不进来的文件走不到 writer，但只要 `self._startxref` 是负数，写出去的 `/Prev` 就会是同一个数，而规范里的 `/Prev` 同样是"从文件开头算起的字节偏移"。
 
 ## 2025 年挡住过一次，挡的是 0
 
@@ -35,7 +35,7 @@ if startxref == 0:
     return 4
 ```
 
-零被挡住了，负数没有。`return 4` 的意思是"这个 xref 有问题"，调用方会转去重建表——所以 0 指针能读出一页。
+零被挡住了，负数没有。`return 4` 的意思是"这个 xref 有问题"，调用方会转去重建表：所以 0 指针能读出一页。
 
 **这道门只装在三个去处中的一个上，而且只认一个值。**
 
@@ -131,11 +131,11 @@ zero.pdf             startxref 0: zero, points at byte 0
 
 它只读文件末尾，看 `startxref` 和 `/Prev` 两个数；正数落在文件里也不代表指对了地方，可能指向半个对象。它回答的是"这个数有没有可能指进文件"，不是"这份 PDF 合不合法"。修后的 pypdf 在非 strict 下会把负的末尾指针当 0 处理、重建 xref；要不要连文件本身一起修，是另一个决定。
 
-公开记录里没有一份非零负值的真实文件。两例真实报错——#3151 的 `bible.pdf` 和 #1791 的抓包导出对象——指针都是 0。负数从哪种软件里写出来，我们没有样本，也就不猜；能确定的是它怎么被读到：以十进制文本躺在文件末尾，`int()` 照单全收。
+公开记录里没有一份非零负值的真实文件。两例真实报错（#3151 的 `bible.pdf` 和 #1791 的抓包导出对象）的指针都是 0。负数从哪种软件里写出来，我们没有样本，也就不猜；能确定的是它怎么被读到：以十进制文本躺在文件末尾，`int()` 照单全收。
 
 ## 影响面：异常类型比数值更要紧
 
-把 PDF 批量喂给解析器的服务——搜索索引、归档、批量转文本——最怕这种错：抛出来的不是库自己的异常，重试和跳过都接不住。pypdf 的文档把 [`PyPdfError`](https://pypdf.readthedocs.io/en/stable/user/suppress-warnings.html#exceptions) 列为"想更具体时"可以捕获的基类。`PdfReadError` 是它的子类；`ValueError` 不是。所以 `except PdfReadError` 接不住这个错，而 `except Exception` 又会把别的错误一起吞掉——#1791 里那段脚本正好卡在两者之间。
+把 PDF 批量喂给解析器的服务（搜索索引、归档、批量转文本）最怕这种错：抛出来的不是库自己的异常，重试和跳过都接不住。pypdf 的文档把 [`PyPdfError`](https://pypdf.readthedocs.io/en/stable/user/suppress-warnings.html#exceptions) 列为"想更具体时"可以捕获的基类。`PdfReadError` 是它的子类；`ValueError` 不是。所以 `except PdfReadError` 接不住这个错，而 `except Exception` 又会把别的错误一起吞掉，#1791 里那段脚本正好卡在两者之间。
 
 `strict=False` 也没用。strict 只在 `read()` 里决定"修复还是抛 pypdf 异常"，而崩溃发生在更早的 `_get_xref_issues()` 里那次 `seek()`。
 

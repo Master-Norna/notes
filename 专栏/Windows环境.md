@@ -139,7 +139,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 退出码是位标志：0 到 7 都算干完，≥8 才是真错；第一次成功复制恰好是 1
 
-<sub>2026-12-17 · 未发平台</sub>
+<sub>2026-12-17 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/173338722)</sub>
 
 </td>
 </tr>
@@ -175,7 +175,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 字符类只收集合里的一个字符；无近似名时说「不存在」，有诱饵时读、进、删全落在诱饵上
 
-<sub>2026-12-18 · 未发平台</sub>
+<sub>2026-12-18 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172886387)</sub>
 
 </td>
 </tr>
@@ -199,7 +199,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 打印输出两壳一模一样，差别只在 -eq 比较里显形；金额脚本从 5.1 迁 7 会静默变样
 
-<sub>2026-12-18 · 未发平台</sub>
+<sub>2026-12-18 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172834933)</sub>
 
 </td>
 </tr>
@@ -223,7 +223,7 @@ csv 写 `\r\n`、文本层再翻一次，多出的 `\r` 被读成空行；Linux 
 
 ZIP 规范用 `/`、5.1 写 `\`：Windows 解压层自己消化掉，包到 Linux 目录树全丢
 
-<sub>2026-12-18 · 未发平台</sub>
+<sub>2026-12-18 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/172997870)</sub>
 
 </td>
 </tr>

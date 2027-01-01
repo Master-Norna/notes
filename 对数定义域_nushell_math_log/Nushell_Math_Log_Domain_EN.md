@@ -40,7 +40,7 @@ fn require_positive_base(base: Spanned<f64>, head: Span) -> Result<f64, ShellErr
 }
 ```
 
-It reads like a complete check: a bad value is anything `<= 0`. But 1 is positive, +∞ is positive, and both walked straight through the middle of that test. NaN is stranger — **it compares false against everything**, so `NaN <= 0.0` is false and the `if` never sees it. Three things get past: the two positive numbers the test never considered, and the one value it cannot compare at all.
+It reads like a complete check: a bad value is anything `<= 0`. But 1 is positive, +∞ is positive, and both walked straight through the middle of that test. NaN is stranger: **it compares false against everything**, so `NaN <= 0.0` is false and the `if` never sees it. Three things get past: the two positive numbers the test never considered, and the one value it cannot compare at all.
 
 The input side is the same sentence with a different subject:
 
@@ -78,11 +78,11 @@ Eight days later, fdncred's [review](https://github.com/nushell/nushell/pull/191
 
 > `+inf` still gets through. The comment above says the domain is the open interval `(0, 1) ∪ (1, Inf)`, but this condition accepts `inf`... That is the same silent-garbage result this PR fixes for `1` and `NaN`.
 
-The paragraph in the review body was about the other side — an input check in the same function, outside this diff:
+The paragraph in the review body was about the other side (an input check in the same function, outside this diff):
 
 > It's the same class of bug on the input side.
 
-Two different ways of missing. `+inf` is a test written too narrow: `is_nan()` stops only NaN, while the two infinities fare differently in this function — `-inf` is caught by `<= 0`, `+inf` is not. The NaN on the input side is the same shape appearing once more: another "if bad, then error", another value it cannot see.
+Two different ways of missing. `+inf` is a test written too narrow: `is_nan()` stops only NaN, while the two infinities fare differently in this function; `-inf` is caught by `<= 0`, `+inf` is not. The NaN on the input side is the same shape appearing once more: another "if bad, then error", another value it cannot see.
 
 ## 4. The merge completes one side and turns the other around
 
@@ -137,15 +137,15 @@ The reason is mathematical. As the input grows without bound, `log₂` grows wit
 
 ## 6. Three more things in the tests
 
-The first draft had an exact-float assertion: `16 | math log 2.718281828459045` should equal `2.772588722239781`. On this machine it does — bit for bit, `0x40062e42fefa39ef`. But neither side is an arbitrary number: the denominator is `ln(2.718281828459045)`, a value rounded to 1 rather than exactly 1, and Rust's own documentation for [`f64::log`](https://doc.rust-lang.org/std/primitive.f64.html#method.log) says the precision "varies by platform, Rust version, and can even differ within the same execution from one invocation to the next".
+The first draft had an exact-float assertion: `16 | math log 2.718281828459045` should equal `2.772588722239781`. On this machine it does: bit for bit, `0x40062e42fefa39ef`. But neither side is an arbitrary number: the denominator is `ln(2.718281828459045)`, a value rounded to 1 rather than exactly 1, and Rust's own documentation for [`f64::log`](https://doc.rust-lang.org/std/primitive.f64.html#method.log) says the precision "varies by platform, Rust version, and can even differ within the same execution from one invocation to the next".
 
-Move the denominator one ulp below 1, to `0.9999999999999999`, and the same expression gives `2.7725887222397816`; the assertion flips on the spot. That is not a claim that some platform really gets it wrong — it says the assertion bets correctness on the last bit of libm. The review's alternative was bases with exact results: `16 | math log 4` gives `2.0`, `8 | math log 0.5` gives `-3.0`.
+Move the denominator one ulp below 1, to `0.9999999999999999`, and the same expression gives `2.7725887222397816`; the assertion flips on the spot. That is not a claim that some platform really gets it wrong; it says the assertion bets correctness on the last bit of libm. The review's alternative was bases with exact results: `16 | math log 4` gives `2.0`, `8 | math log 0.5` gives `-3.0`.
 
-The second thing is coverage: every test in the first draft sat in the `b > 1` half, and the `(0, 1)` half — the other half the PR itself calls valid — was never run.
+The second thing is coverage: every test in the first draft sat in the `b > 1` half, and the `(0, 1)` half (the other half the PR itself calls valid) was never run.
 
 The third is duplication: `16 | math log 2` is already covered by `const_log`; `100 | math log 10` is the first entry in `examples()`, which `test_examples` executes; and `NaN` is a literal in nushell, so no `inf - inf` is needed to produce one.
 
-The merged tests fold the first two groups into `#[rstest]`: seven invalid bases (`1`, `1.0`, `0`, `-2`, `NaN`, `inf`, `-inf`), four valid bases (`2`, `10`, `4`, `0.5`), one NaN input, and the three original cases — 15 in all.
+The merged tests fold the first two groups into `#[rstest]`: seven invalid bases (`1`, `1.0`, `0`, `-2`, `NaN`, `inf`, `-inf`), four valid bases (`2`, `10`, `4`, `0.5`), one NaN input, and the three original cases (15 in all).
 
 ## 7. Three versions, one matrix
 
@@ -171,7 +171,7 @@ The parent of this merge is exactly the merge commit of the bytes-remove fix in 
 
 ## 8. Two ways to miss
 
-`1` and `∞` are a test written too narrowly: `<= 0` defines "bad" too small, and adding conditions completes it. NaN is a test pointing the wrong way: it assumes every value can answer "am I bad?", and NaN says no to every comparison. The first is fixed with `== 1.0` and `is_finite()`. The second needs the sentence turned around — say what a good value looks like first.
+`1` and `∞` are a test written too narrowly: `<= 0` defines "bad" too small, and adding conditions completes it. NaN is a test pointing the wrong way: it assumes every value can answer "am I bad?", and NaN says no to every comparison. The first is fixed with `== 1.0` and `is_finite()`. The second needs the sentence turned around: say what a good value looks like first.
 
 Turning it around pays forward too: the next strange float value will land in the `else` as well, instead of slipping through some `<=`.
 

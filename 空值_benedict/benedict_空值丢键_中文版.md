@@ -1,6 +1,6 @@
 # `a=` 读回来变成没有这个键：python-benedict 0.38.0 丢掉了空串参数
 
-python-benedict 是带键路径的 dict 子类，`from_query_string` 把查询串读回字典。0.38.0 及更早，读回来的字典里没有那个空值键——一次查询串往返，同一个库两个方向说法不同：
+python-benedict 是带键路径的 dict 子类，`from_query_string` 把查询串读回字典。0.38.0 及更早，读回来的字典里没有那个空值键：一次查询串往返，同一个库两个方向说法不同：
 
 ```python
 from benedict import benedict
@@ -20,7 +20,7 @@ benedict.from_query_string("a=&b=2")    # {'b': '2'}            ← 修前
 benedict.from_query_string("a=&b=2")    # {'a': '', 'b': '2'}   ← 修后
 ```
 
-[python-benedict #604](https://github.com/fabiocaccamo/python-benedict/pull/604)，改动一行：给 `parse_qs` 加 `keep_blank_values=True`——这个参数默认是 `False`。
+[python-benedict #604](https://github.com/fabiocaccamo/python-benedict/pull/604)，改动一行：给 `parse_qs` 加 `keep_blank_values=True`，这个参数默认是 `False`。
 
 ## `a` 和 `a=` 是两件事
 
@@ -51,7 +51,7 @@ if all(pair_re.match(pair) for pair in pairs):
 raise ValueError(f"Invalid query string: {s}")
 ```
 
-`=` 后面那个 `*` 允许零个字符，`a=` 过得去。正则上方的注释写着 value 只需避开空白和 `&`，没要求至少一个字符。校验这一侧的意图是留。同一段代码里，`pairs[:-1]` 还顺手放行了尾部多一个 `&` 的写法——`a=1&` 一直算合法。
+`=` 后面那个 `*` 允许零个字符，`a=` 过得去。正则上方的注释写着 value 只需避开空白和 `&`，没要求至少一个字符。校验这一侧的意图是留。同一段代码里，`pairs[:-1]` 还顺手放行了尾部多一个 `&` 的写法：`a=1&` 一直算合法。
 
 第二步 `parse_qs(s)` 用的是标准库默认值。`keep_blank_values=False`，值为空的键不进结果。
 
@@ -76,7 +76,7 @@ else:
 
 得到 `''`。嵌套键走另一条分支，`a[b]=` 变成 `{'a': {'b': ''}}`。这个函数一行没改，它的 docstring 里那句「普通键总是返回标量字符串」也照旧成立。
 
-对齐这两处，另一个方向也能走：让 `pair_re` 拒掉空值，跟 `parse_qs` 的默认站到一边。代价是 `a=` 从此算非法查询串，而 `benedict({"a": ""}).to_query_string()` 写出来的正是它——编码器的输出，解码器拒收。这个 PR 选的是反方向：让解析跟着校验走。
+对齐这两处，另一个方向也能走：让 `pair_re` 拒掉空值，跟 `parse_qs` 的默认站到一边。代价是 `a=` 从此算非法查询串，而 `benedict({"a": ""}).to_query_string()` 写出来的正是它：编码器的输出，解码器拒收。这个 PR 选的是反方向：让解析跟着校验走。
 
 ## 八组输入
 
@@ -93,11 +93,11 @@ else:
 | `bracket_empty` | `a[b]=&a[c]=2` | `{'a': {'c': '2'}}` | `{'a': {'b': '', 'c': '2'}}` |
 | `missing_equals` | `a&b=2` | `ValueError` | `ValueError` |
 
-`encoded_space` 是 `a=%20&b=+`，两版都解成空格，`keep_blank_values` 不碰百分号解码。`missing_equals` 是 `a&b=2`，两版都抛 `ValueError`——修复没有放宽「每个键必须有等号」这条规则。`roundtrip_empty` 是最直接的验收：`{'a': ''}` 编码成 `a=`，解回来仍是 `{'a': ''}`。`bracket_empty` 说明嵌套里的空值也留住了。
+`encoded_space` 是 `a=%20&b=+`，两版都解成空格，`keep_blank_values` 不碰百分号解码。`missing_equals` 是 `a&b=2`，两版都抛 `ValueError`：修复没有放宽「每个键必须有等号」这条规则。`roundtrip_empty` 是最直接的验收：`{'a': ''}` 编码成 `a=`，解回来仍是 `{'a': ''}`。`bracket_empty` 说明嵌套里的空值也留住了。
 
 真正意外的是同一个键出现多次。`a=&a=1` 修前得到 `{'a': '1'}`，修后得到 `{'a': ''}`。`_parse_bracket_notation` 一直只取 `values[0]`：修前第一个值是被 `parse_qs` 丢掉的空串，排在后面的 `1` 顶上来；修后第一个值保住了。顺序第一次开始算数。
 
-数组写法不在这次范围里。`a[]=` 修前是 `{}`，修后是 `{'a': ['']}`——列表，不是字符串，走的是 `_parse_bracket_notation` 的数组分支。既有行为，本次没动，也没算进 `--test` 的断言。上面这两条和 `a=1&`（尾部空段，两版都是 `{'a': '1'}`）是另跑探针拿到的，不在这八组里。
+数组写法不在这次范围里。`a[]=` 修前是 `{}`，修后是 `{'a': ['']}`：列表，不是字符串，走的是 `_parse_bracket_notation` 的数组分支。既有行为，本次没动，也没算进 `--test` 的断言。上面这两条和 `a=1&`（尾部空段，两版都是 `{'a': '1'}`）是另跑探针拿到的，不在这八组里。
 
 `--test` 按用例逐条断言，用的就是这些 JSON。`missing_equals` 那条只断言两版都失败（`ok` 为假）；报错文字两版都是 `Invalid query string: a&b=2`，是看输出对上的，不在断言里。
 
@@ -128,9 +128,9 @@ benedict.from_query_string("a=&b=2")          # 静态方法
 benedict("a=&b=2", format="query_string")     # 构造函数
 ```
 
-后者转调前者（`io_dict.py` 里 `from_query_string` 就是 `cls(s, format="query_string")`），一处修复两边都通。JSON、YAML、TOML、XML 那些序列化器不走这段代码，空字符串在它们里本来也没有「被当成缺失」的规则。标准库 `parse_qs` 的默认值没变，Django 的 `request.GET`、Flask 的 `request.args` 各有自己的解析器——受影响的是用 benedict 读查询串的那些调用点。
+后者转调前者（`io_dict.py` 里 `from_query_string` 就是 `cls(s, format="query_string")`），一处修复两边都通。JSON、YAML、TOML、XML 那些序列化器不走这段代码，空字符串在它们里本来也没有「被当成缺失」的规则。标准库 `parse_qs` 的默认值没变，Django 的 `request.GET`、Flask 的 `request.args` 各有自己的解析器：受影响的是用 benedict 读查询串的那些调用点。
 
-依赖旧行为的代码会看到多出来的键。修前要空值语义只能自己预处理——把 `a=` 换成占位符、读完再换回来，或者绕开 benedict 直接调 `parse_qs(s, keep_blank_values=True)`。修后这条绕路可以省掉，代价是 `a=&b=2` 从 `{'b': '2'}` 变成 `{'a': '', 'b': '2'}`。有意的行为变化。
+依赖旧行为的代码会看到多出来的键。修前要空值语义只能自己预处理：把 `a=` 换成占位符、读完再换回来，或者绕开 benedict 直接调 `parse_qs(s, keep_blank_values=True)`。修后这条绕路可以省掉，代价是 `a=&b=2` 从 `{'b': '2'}` 变成 `{'a': '', 'b': '2'}`。有意的行为变化。
 
 落到具体调用上，差的是这一行：`d.get("a", "默认值")`。修前返回 `'默认值'`，`"a" in d` 是 `False`，字典长度 1；修后返回 `''`，`"a" in d` 是 `True`，长度 2。默认值和空串，在「参数没填」和「参数填了空」本来就该分开处理的接口里，是两个分支。
 
@@ -138,9 +138,9 @@ benedict("a=&b=2", format="query_string")     # 构造函数
 
 `a=` 进来，正则通过，`parse_qs` 返回 `{}`，`_parse_bracket_notation` 对空字典返回空字典，`decode` 正常返回。没有异常、没有警告、没有一条日志。
 
-两个组件各自都合理：`pair_re` 的作者想留空值，`parse_qs` 的默认值想滤空值；放进同一个函数，谁也没错。断口在往返上——编码器写出去的东西，解码器读不回来。这种错不会自己冒出来，除非测试正好覆盖「空值」这一格。
+两个组件各自都合理：`pair_re` 的作者想留空值，`parse_qs` 的默认值想滤空值；放进同一个函数，谁也没错。断口在往返上：编码器写出去的东西，解码器读不回来。这种错不会自己冒出来，除非测试正好覆盖「空值」这一格。
 
-PR 的 Related issue 一栏写的是 None：这处不一致是读代码时发现的，不是谁报了 bug。补上的回归测试叫 `test_from_query_string_with_empty_values`，就放在原有的 `test_from_query_string_with_trailing_ampersand` 后面（[`test_io_dict_query_string.py`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/tests/dicts/io/test_io_dict_query_string.py)）——先说「尾部多一个 `&` 也合法」，再说「空值也是值」，顺序上正好接住。测试断言三件事：静态方法读出来是 `{'a': '', 'b': '2'}`；构造函数 `benedict("a=&b=2", format="query_string")` 同样；再 `to_query_string()` 回去，仍是 `a=&b=2`。
+PR 的 Related issue 一栏写的是 None：这处不一致是读代码时发现的，不是谁报了 bug。补上的回归测试叫 `test_from_query_string_with_empty_values`，就放在原有的 `test_from_query_string_with_trailing_ampersand` 后面（[`test_io_dict_query_string.py`](https://github.com/fabiocaccamo/python-benedict/blob/5cb4922f285baddf9c9ee1612a67a0ef1d370efb/tests/dicts/io/test_io_dict_query_string.py)）：先说「尾部多一个 `&` 也合法」，再说「空值也是值」，顺序上正好接住。测试断言三件事：静态方法读出来是 `{'a': '', 'b': '2'}`；构造函数 `benedict("a=&b=2", format="query_string")` 同样；再 `to_query_string()` 回去，仍是 `a=&b=2`。
 
 还有个容易找错的 API：`parse_qsl`。它返回键值对列表，默认同样丢空值，参数也叫 `keep_blank_values`。这次只改了 `parse_qs` 的调用；将来若有人把实现换成 `parse_qsl`，参数得跟着带过去，否则同样的毛病换个位置回来。
 

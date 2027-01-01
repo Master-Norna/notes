@@ -62,7 +62,7 @@ Time(
 )
 ```
 
-`isoformat()` 是 Python 的格式。按[它的文档](https://docs.python.org/3/library/datetime.html#datetime.time.isoformat)，只要 `tzinfo` 不是 `None`，末尾就追加上 UTC 偏移——那正是 TOML 的 Local Time 没有的一段。同一段 `item()` 里，`datetime` 那一支就在上面几行，raw 是 `value.isoformat().replace("+00:00", "Z")`；`time` 这一支少了个 `.replace`，因为它本来就没有偏移可替。
+`isoformat()` 是 Python 的格式。按[它的文档](https://docs.python.org/3/library/datetime.html#datetime.time.isoformat)，只要 `tzinfo` 不是 `None`，末尾就追加上 UTC 偏移：那正是 TOML 的 Local Time 没有的一段。同一段 `item()` 里，`datetime` 那一支就在上面几行，raw 是 `value.isoformat().replace("+00:00", "Z")`；`time` 这一支少了个 `.replace`，因为它本来就没有偏移可替。
 
 另一处是 `Time._new()`，`replace()` 走那里，raw 同样是 `result.isoformat()`。
 
@@ -77,7 +77,7 @@ Time(
 | 2022-04-16 | [`5118514`](https://github.com/python-poetry/tomlkit/commit/5118514fa1f193ff92c3d26b4d4da2f0a94f70e2)（[#189](https://github.com/python-poetry/tomlkit/pull/189)） | `Time._new()` | `raw = result.isoformat()` |
 | 2026-09-30 | [`ce8f8ee`](https://github.com/python-poetry/tomlkit/commit/ce8f8ee982411c4afef5cfb90df7313cc5f7d779) | 两处都改用 `_format_time()` | 不再读 `tzinfo` |
 
-第一处提交比 0.1.0 的发布早两天（PyPI 上 0.1.0 是 2018-07-10），所以第一个上 PyPI 的版本就带着它；最后一个带着它的是 0.15.1（2026-07-17）。把两头的发布轮子拆开看，0.1.0 的 `tomlkit/api.py` 第 162 行是 `return time(value.isoformat())`，0.15.1 的 `tomlkit/items.py` 第 208 行还是 `value.isoformat()`——八年里换了包名、文件名和行号，表达式没换。
+第一处提交比 0.1.0 的发布早两天（PyPI 上 0.1.0 是 2018-07-10），所以第一个上 PyPI 的版本就带着它；最后一个带着它的是 0.15.1（2026-07-17）。把两头的发布轮子拆开看，0.1.0 的 `tomlkit/api.py` 第 162 行是 `return time(value.isoformat())`，0.15.1 的 `tomlkit/items.py` 第 208 行还是 `value.isoformat()`：八年里换了包名、文件名和行号，表达式没换。
 
 第一次写下的那天，包还叫 `tomllib`：`datetime` 那支已经带 `.replace("+00:00", "Z")`，`time` 那支直接是 `value.isoformat()`。十天后分派搬进 `tomlkit/items.py`，写法原样带过去。第二处隔了三年多，给 `Time` 补 `replace()` 与 `_new()` 时，同一条 `raw = result.isoformat()` 又写了一遍。
 
@@ -124,7 +124,7 @@ def _format_time(value: time) -> str:
 
 三条路径里只有前两条会现场渲染 `raw`；`parse()` 得到的 `Time` 带着原文，`dumps()` 照抄。所以补丁只需要动前两条，第三条连测试都只用来确认「没被碰到」。
 
-解析器没有改。`parse("t = 07:32:00+02:00")` 修前修后都抛 `InvalidTimeError`——TOML 里没有这个语法，库不该替它发明一个。round-trip 的约定是「读进来什么，写出去什么」；这两个调用点不是 round-trip，是从 Python 对象凭空造文本，所以要修的只有造文本的那一端。
+解析器没有改。`parse("t = 07:32:00+02:00")` 修前修后都抛 `InvalidTimeError`：TOML 里没有这个语法，库不该替它发明一个。round-trip 的约定是「读进来什么，写出去什么」；这两个调用点不是 round-trip，是从 Python 对象凭空造文本，所以要修的只有造文本的那一端。
 
 ## 为什么不直接把偏移删掉
 
@@ -159,7 +159,7 @@ def _format_time(value: time) -> str:
 | `parse()` 后原样 `dumps()` | `t = 07:32:00.123450` | 同左 | 读进来的文本逐字保留 |
 | `parse()` 后 `replace(minute=33)` | `t = 07:33:00.123450` | `t = 07:33:00.12345` | 改字段才重排 |
 
-PR 描述里那句 "Naive times are byte-for-byte unchanged" 对整秒的时间成立；无时区但带微秒、末尾是 0 的，文本会短几位——读回来还是同一个 `time(7, 32, 0, 123450)`。这一格是实测出来的，PR 的总结句没有提它。
+PR 描述里那句 "Naive times are byte-for-byte unchanged" 对整秒的时间成立；无时区但带微秒、末尾是 0 的，文本会短几位，读回来还是同一个 `time(7, 32, 0, 123450)`。这一格是实测出来的，PR 的总结句没有提它。
 
 `datetime` 那一列全是「同左」，因为 Offset Date-Time 本来就收偏移，这里没有错误可修。修前修后唯一没变的是写法上的小地方：`item()` 把 UTC 写成 `Z`，`replace()` 写成 `+00:00`，两种都合法，两个版本都这样。
 
@@ -187,7 +187,7 @@ PASS: parent writes 07:32:00+02:00 and cannot parse its own output; merge writes
 
 断言逐条对应输出里的每一行，不只比「抛没抛」：修前必须写出带偏移的文本并且读不回；修后必须原样读回；整秒的无时区时间逐字节不变；`datetime` 两条路径与 `parse()` 后原样 `dumps()` 的文本一格都不许动。
 
-同一份输出后面还有一节 `boundary cases`，就是上面那张表。`--json` 打完整报告，`--output PATH` 存一份，`--emit DIR` 让两版各写一个 TOML 文件，合并版另外留一份合法样例——下一节要用。
+同一份输出后面还有一节 `boundary cases`，就是上面那张表。`--json` 打完整报告，`--output PATH` 存一份，`--emit DIR` 让两版各写一个 TOML 文件，合并版另外留一份合法样例，下一节要用。
 
 ## 谁会踩到
 
@@ -201,7 +201,7 @@ start = time(23, 30, tzinfo=timezone.utc)
 open("schedule.toml", "w", encoding="utf-8").write(dumps({"start": item(start)}))
 ```
 
-修前写出 `start = 23:30:00+00:00`，合并版写出 `start = 23:30:00`（两版源码快照实跑）。**第一次出事不在写的时候，而在下一次读的时候**：`tomllib` 报 `Expected newline or end of document after a statement (at line 1, column 17)`，tomlkit 抛 `InvalidTimeError`。写的人看到的是一份保存成功的配置，读的人拿到的是一条语法错误——异常指向文档，不指向库。
+修前写出 `start = 23:30:00+00:00`，合并版写出 `start = 23:30:00`（两版源码快照实跑）。**第一次出事不在写的时候，而在下一次读的时候**：`tomllib` 报 `Expected newline or end of document after a statement (at line 1, column 17)`，tomlkit 抛 `InvalidTimeError`。写的人看到的是一份保存成功的配置，读的人拿到的是一条语法错误：异常指向文档，不指向库。
 
 不带时区的 `time(23, 30)` 两版都写 `start = 23:30:00`，逐字不变。`fold` 也一样：[它的语义](https://docs.python.org/3/library/datetime.html#datetime.time.fold)是夏令时回拨时同一个钟点出现两次，属于 Python 对象内部的事，两版都不写进文本。
 
@@ -209,7 +209,7 @@ open("schedule.toml", "w", encoding="utf-8").write(dumps({"start": item(start)})
 
 第一件是字节。表里「微秒 `123450`，无时区」那一行：修前写 `07:32:00.123450`，修后写 `07:32:00.12345`，短两位。读回来还是 `time(7, 32, 0, 123450)`，值没变；但如果你的测试按文本比对快照，或者下游有按字节比较的步骤，升级时会看到差异。
 
-第二件是语义。`+02:00` 不再进文件，`parse()` 读回来的 `Time.tzinfo` 是 `None`。如果那个偏移只是对象碰巧带着，丢掉没有损失；如果它是值的一部分——比如 23:30 指的是 UTC 的 23:30——Local Time 就装不下它。这种场景要写成带日期的 Offset Date-Time，或者存 UTC 时间戳，读的时候再换算。**补丁修的是语法，不是这种语义问题。**
+第二件是语义。`+02:00` 不再进文件，`parse()` 读回来的 `Time.tzinfo` 是 `None`。如果那个偏移只是对象碰巧带着，丢掉没有损失；如果它是值的一部分（比如 23:30 指的是 UTC 的 23:30），Local Time 就装不下它。这种场景要写成带日期的 Offset Date-Time，或者存 UTC 时间戳，读的时候再换算。**补丁修的是语法，不是这种语义问题。**
 
 没有开关可以退回旧写法。留在 0.15.1 的办法，是别把带时区的 `time` 交给 `item()` 或 `replace()`：先自己转成 naive，或者干脆存字符串。
 
@@ -247,7 +247,7 @@ emitted/parent.toml: tomllib rejects this file: TOMLDecodeError: Expected newlin
 
 `legal.toml` 里两行容易误报的写法都没报：`note = "07:32:00+02:00"` 是字符串，`stamp = 1979-05-27T07:32:00+02:00` 是合法的 Offset Date-Time。扫描器报 `文件:行:列`，有命中或文件被 `tomllib` 拒绝时退出码 1。
 
-**升级只保证以后写出的对。已经写坏的文件，0.15.2 也读不回来**——解析器对 `t = 07:32:00+02:00` 的态度两版一样，都抛 `InvalidTimeError`。那六个字符得手工删掉，按扫描器给的位置改。如果那份 TOML 本来就是程序生成的，更省事的做法是先升级再重跑生成器；扫描器用来确认哪些文件还得人看。
+**升级只保证以后写出的对。已经写坏的文件，0.15.2 也读不回来**：解析器对 `t = 07:32:00+02:00` 的态度两版一样，都抛 `InvalidTimeError`。那六个字符得手工删掉，按扫描器给的位置改。如果那份 TOML 本来就是程序生成的，更省事的做法是先升级再重跑生成器；扫描器用来确认哪些文件还得人看。
 
 ## 冲突来自隔壁
 
@@ -273,7 +273,7 @@ def _new(self, result: time) -> Time:
 parse(dumps({"t": item(t)}))["t"]     # 07:32:00
 ```
 
-能读回来了。读回来的 `Time` 是 `07:32:00`，`tzinfo` 是 `None`——那一行文本里没有这段信息。
+能读回来了。读回来的 `Time` 是 `07:32:00`，`tzinfo` 是 `None`：那一行文本里没有这段信息。
 
 `0.15.2` 的[发布说明](https://github.com/python-poetry/tomlkit/releases/tag/0.15.2)明确列出了 #613，[CHANGELOG](https://github.com/python-poetry/tomlkit/blob/0.15.2/CHANGELOG.md) 那一条写的是 “Fix a tz-aware `datetime.time` rendering with a UTC offset …; it now renders as a local time”。用发布轮子 `tomlkit-0.15.2-py3-none-any.whl` 加进 `sys.path` 直接跑，输出和合并版一致：`version: 0.15.2`、`as_string: 07:32:00`、`document: t = 07:32:00`、`parsed: 07:32:00`。
 

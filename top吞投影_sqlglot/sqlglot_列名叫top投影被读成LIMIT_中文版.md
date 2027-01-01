@@ -17,23 +17,23 @@ PyPI 当前最新 30.33.0（2026-11-17）问题仍在。修复 [#9295](https://g
 
 按 `top` 后面跟的是什么，分两种。
 
-- **跟着逗号**（`SELECT top, x FROM t`）：不报错，输出 `SELECT FROM t LIMIT x`，投影列表是空的 `[]`。AST 合法，下游按投影列名取数就拿一份空列表——不是错，是没有。
+- **跟着逗号**（`SELECT top, x FROM t`）：不报错，输出 `SELECT FROM t LIMIT x`，投影列表是空的 `[]`。AST 合法，下游按投影列名取数就拿一份空列表：不是错，是没有。
 - **单独立**（`SELECT top FROM t`）：`ParseError`，报错是 `Required keyword: 'expression' missing for <class 'sqlglot.expressions.query.Limit'>`。
 
-限定形 `top.x`、函数形 `TOP(x)` 同样被吞（都在下文的 15 形矩阵里）——`SELECT` 后面第一个 token 还是 `top`，投影还没来得及开始。最要命的是既带括号又带逗号的形状，双错：
+限定形 `top.x`、函数形 `TOP(x)` 同样被吞（都在下文的 15 形矩阵里）：`SELECT` 后面第一个 token 还是 `top`，投影还没来得及开始。最要命的是既带括号又带逗号的形状，双错：
 
 ```python
 sqlglot.parse_one("SELECT TOP(5), x FROM t", read="snowflake").sql("snowflake")
 # 'SELECT FROM t LIMIT 5, x'
 ```
 
-`5` 成了跳过数（offset），`x` 成了行数（expression）——两个数都是原句里的，两个槽全填错，投影依旧空。
+`5` 成了跳过数（offset），`x` 成了行数（expression）：两个数都是原句里的，两个槽全填错，投影依旧空。
 
-postgres、duckdb、mysql 不 tokenize `TOP`，不受影响。五个有映射的方言后果相同——投影空、词进了 `LIMIT`——只是输出写法各异：tsql 保留 `TOP` 记法，redshift 写成 `LIMIT`，oracle 写成 `FETCH FIRST`。
+postgres、duckdb、mysql 不 tokenize `TOP`，不受影响。五个有映射的方言后果相同（投影空、词进了 `LIMIT`），只是输出写法各异：tsql 保留 `TOP` 记法，redshift 写成 `LIMIT`，oracle 写成 `FETCH FIRST`。
 
 ## 吞的地方
 
-五个方言的 tokenizer 各挂一行 `"TOP": TokenType.TOP`（`dialects/oracle.py:116`、`dialects/redshift.py:56`、`dialects/snowflake.py:171`、`dialects/teradata.py:74`、`dialects/tsql.py:188`），词 `top` 出 tokenizer 就被钉成关键字。但 `TOP` 本身在 `Parser.ID_VAR_TOKENS`（`parser.py:851`）里——sqlglot 标这个 token 可用作标识符；Snowflake 的[保留字表](https://docs.snowflake.com/en/sql-reference/reserved-keywords)里没有 TOP，`top` 是合法列名。
+五个方言的 tokenizer 各挂一行 `"TOP": TokenType.TOP`（`dialects/oracle.py:116`、`dialects/redshift.py:56`、`dialects/snowflake.py:171`、`dialects/teradata.py:74`、`dialects/tsql.py:188`），词 `top` 出 tokenizer 就被钉成关键字。但 `TOP` 本身在 `Parser.ID_VAR_TOKENS`（`parser.py:851`）里：sqlglot 标这个 token 可用作标识符；Snowflake 的[保留字表](https://docs.snowflake.com/en/sql-reference/reserved-keywords)里没有 TOP，`top` 是合法列名。
 
 真正的问题在解析顺序：`_parse_select` 读投影之前，`parser.py:4252` 先调 `limit = self._parse_limit(top=True)`；这个函数第一行判断：
 
@@ -48,7 +48,7 @@ if skip_limit_token or self._match(TokenType.TOP if top else TokenType.LIMIT):
         )
 ```
 
-`TOP` 词被当成 limit 的「引导词」吃掉，后面有括号读一个表达式，没有就读一个数。`top` 单独立时后面不是数，`_parse_number()` 返回 `None`，`exp.Limit(expression=None)` 过不了校验——这是响亮的样子。后面跟逗号时进另一个分支：
+`TOP` 词被当成 limit 的「引导词」吃掉，后面有括号读一个表达式，没有就读一个数。`top` 单独立时后面不是数，`_parse_number()` 返回 `None`，`exp.Limit(expression=None)` 过不了校验：这是响亮的样子。后面跟逗号时进另一个分支：
 
 ```python
 if self._match(TokenType.COMMA):
@@ -56,7 +56,7 @@ if self._match(TokenType.COMMA):
     expression = self._parse_term()
 ```
 
-`TOP(5), x`：`5` 先被读成行数，逗号把它整体挪到跳过数，`x` 再读成新的行数，出 `LIMIT 5, x`。投影列表从头到尾是空的——这个顺序里，投影还没开始读：
+`TOP(5), x`：`5` 先被读成行数，逗号把它整体挪到跳过数，`x` 再读成新的行数，出 `LIMIT 5, x`。投影列表从头到尾是空的：这个顺序里，投影还没开始读：
 
 ![三行输入，两个槽位](assets/top-limit-slots.png)
 
@@ -74,7 +74,7 @@ if self._match(TokenType.COMMA):
 | 18:36 | geooo109 APPROVED |
 | 18:37 | 合并提交 `dc4afaf5`，同分钟 georgesittas 关闭 #9284 |
 
-两笔提交是一次思路位移：第一笔是通用守卫，五方言共用 base parser 里那一条；第二笔把范围收进方言——oracle 本来就不是 TOP limit 方言（维护者逐行评论的原话），删一行 tokenizer 即可；snowflake 有真实的 TOP 语法，得在方言内加守卫。最终 diff 是 5 个文件 +29/−6：
+两笔提交是一次思路位移：第一笔是通用守卫，五方言共用 base parser 里那一条；第二笔把范围收进方言：oracle 本来就不是 TOP limit 方言（维护者逐行评论的原话），删一行 tokenizer 即可；snowflake 有真实的 TOP 语法，得在方言内加守卫。最终 diff 是 5 个文件 +29/−6：
 
 - `dialects/oracle.py` L116：删掉 `"TOP": TokenType.TOP,` 一行，oracle 里 `top` 从此是普通标识符；
 - `parsers/snowflake.py`：新增 `_parse_limit` override（L1239），TOP 后不是数就整条让路：
@@ -130,15 +130,15 @@ ALL PASS
 
 ## 代价
 
-- **oracle 的 `TOP 5` 宽容解读没了**。修前它能解析——TOP 5 读成行数，转 `FETCH FIRST 5 ROWS ONLY`。oracle 本身不支持 TOP（逐行评论的原话），但依赖这个转换的人升级即断。用一处错得静，换一处错得响。
+- **oracle 的 `TOP 5` 宽容解读没了**。修前它能解析：TOP 5 读成行数，转 `FETCH FIRST 5 ROWS ONLY`。oracle 本身不支持 TOP（逐行评论的原话），但依赖这个转换的人升级即断。用一处错得静，换一处错得响。
 - **snowflake 的占位符计数是无声回归**。`SELECT TOP ? x FROM t`，修前是 `SELECT x FROM t LIMIT ?`（占位符当行数）；合并版里守卫把 `?` 拒了，TOP 留在投影一侧。这正是黄牌点名的回归，12 分钟后照合，没修。redshift 不一样：同类占位符有 PR 新增测试钉住，`TOP %s`、`TOP %(n)s` 前后都是 `LIMIT` 形，一字未动。
-- **base 层的三个方言没动**。tsql / teradata / redshift 的 `top` 列行为与修前一字未变。[#9300](https://github.com/tobymao/sqlglot/issues/9300) 的提议是 base `_parse_limit` 里退四行：`TOP` 吃掉之后读不到值，就退回 `TOP` 词之前的位置——redshift 的 `TOP %s` 因此不会被误伤（issue 正文的声明）。截至发稿 0 评论，open。
+- **base 层的三个方言没动**。tsql / teradata / redshift 的 `top` 列行为与修前一字未变。[#9300](https://github.com/tobymao/sqlglot/issues/9300) 的提议是 base `_parse_limit` 里退四行：`TOP` 吃掉之后读不到值，就退回 `TOP` 词之前的位置：redshift 的 `TOP %s` 因此不会被误伤（issue 正文的声明）。截至发稿 0 评论，open。
 
 ## 哪些项目会撞上
 
 两个条件：`parse_one` / `transpile`（以及一切走 SELECT 解析的入口）给的方言是 snowflake / oracle / tsql / teradata / redshift 之一；`SELECT` 后面紧跟着一个名叫 `top` 的列（含限定形 `t.top`）。sqlglot 最常见的用途是跨方言转写与 AST diff，解析完再吐输出的管线，输入里只要有 `top` 列，吐出的就是错的 SQL，而且输出本身还是合法语法。
 
-版本口径：截至发稿，PyPI 最新 30.33.0（2026-11-17 12:19 UTC 发布）问题仍在，#9284 在 11-19 的 main 上验到同样在；修复在 11-20 18:37 UTC 合并——这三天里装最新版 sqlglot 的安装位都踩在窗口里。修复在 main 上，没 tag、没发行。下一次发行到位后，`pip install -U sqlglot` 可解 snowflake 与 oracle，其余三个等 #9300 落地。
+版本口径：截至发稿，PyPI 最新 30.33.0（2026-11-17 12:19 UTC 发布）问题仍在，#9284 在 11-19 的 main 上验到同样在；修复在 11-20 18:37 UTC 合并：这三天里装最新版 sqlglot 的安装位都踩在窗口里。修复在 main 上，没 tag、没发行。下一次发行到位后，`pip install -U sqlglot` 可解 snowflake 与 oracle，其余三个等 #9300 落地。
 
 查自己当前的安装，一行就够：
 
@@ -149,7 +149,7 @@ $ python -c "import sqlglot; e = sqlglot.parse_one('SELECT top, x FROM t', read=
 
 打印出 `SELECT top, x FROM t ['top', 'x']` 的就是修好的。有真实带 `top` 列的 SQL 的，拿同一方言跑一遍：投影比写的少、多出一个不该有的 LIMIT，就是它。
 
-下次看解析器代码，我会先看关键字消费分支：「词＋数」的形式里，词能不能不带数？能，就该有 retreat——列名一直在句子里，只是没进投影。
+下次看解析器代码，我会先看关键字消费分支：「词＋数」的形式里，词能不能不带数？能，就该有 retreat：列名一直在句子里，只是没进投影。
 
 ## 来源
 

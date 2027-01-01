@@ -8,7 +8,7 @@ failed:  target table absent
          temp table absent
 ```
 
-None of the three rows written into the temp table can be read back. The error only says `failed to write Iceberg table 'demo.t': synthetic rename failure`, and says nothing about where the data went — because the cleanup deleted it.
+None of the three rows written into the temp table can be read back. The error only says `failed to write Iceberg table 'demo.t': synthetic rename failure`, and says nothing about where the data went, because the cleanup deleted it.
 
 This is what [pixeltable #1889](https://github.com/pixeltable/pixeltable/pull/1889) fixes. The patch is small, but it redefines what is left behind after a failure.
 
@@ -26,7 +26,7 @@ The whole dataset is written there, and only then is the target touched: `drop_t
 
 > Write to a temp table and swap on success so a mid-stream failure leaves any existing original untouched. Drop-then-rename is two catalog calls and not truly atomic; a crash between them leaves the original gone but the data preserved under the temp name.
 
-The second half of that is the whole story: the author knew the two catalog calls are not atomic, and knew the old table disappears first inside that window. The designed fallback is "the data survives under the temp name". The data does survive — until `finally` deletes it.
+The second half of that is the whole story: the author knew the two catalog calls are not atomic, and knew the old table disappears first inside that window. The designed fallback is "the data survives under the temp name". The data does survive, until `finally` deletes it.
 
 ## Which copy the finally deletes
 
@@ -61,12 +61,12 @@ With the failure stopped inside the swap window, what sits under the two names:
 
 `drop_table` and `rename_table` are two separate catalog calls. The failure can land:
 
-1. `drop_table` raises but did not take effect — the target is still there, the temp table should go. This is what `finally` was written for.
-2. `drop_table` raises after taking effect — the target is gone, the temp table is the complete export.
-3. `rename_table` raises — the target was deleted in the previous step, the temp table is the complete export.
-4. Checking the target after the swap, `table_exists` itself fails — nothing can be assumed about the target.
+1. `drop_table` raises but did not take effect: the target is still there, the temp table should go. This is what `finally` was written for.
+2. `drop_table` raises after taking effect: the target is gone, the temp table is the complete export.
+3. `rename_table` raises: the target was deleted in the previous step, the temp table is the complete export.
+4. Checking the target after the swap, `table_exists` itself fails: nothing can be assumed about the target.
 
-Case 2 is not a theoretical corner. The PR body says it in so many words: "a catalog operation may take effect before reporting failure" — a call can land on the server and still report a failure on the way back. The error message after the fix asks the caller to "inspect both identifiers rather than assuming the temporary table still exists".
+Case 2 is not a theoretical corner. The PR body says it in so many words: "a catalog operation may take effect before reporting failure"; a call can land on the server and still report a failure on the way back. The error message after the fix asks the caller to "inspect both identifiers rather than assuming the temporary table still exists".
 
 ## Two flags and one more question
 
@@ -88,7 +88,7 @@ try:
 except ...
 ```
 
-- `temp_created` is true only once **this call really created the temp table** — so a failure elsewhere does not delete somebody else's table.
+- `temp_created` is true only once **this call really created the temp table**, so a failure elsewhere does not delete somebody else's table.
 - `preserve_temp` is set before the swap starts and cleared after `rename` succeeds. Any failure inside the window defaults to keeping.
 
 The exception handler then asks about the target once more:
@@ -139,9 +139,9 @@ In one line:
 parent left no copy after 3/5 failed swaps; merged failed 0/5 expectations
 ```
 
-Before the fix, three of the five scenes end with "target table absent, temp table absent" — not one row of what was written can be read back. After the fix those three each leave a complete temp table whose name the error gives out, readable as three rows with `load_table`; the scene where `drop` did not take effect cleans up as before, the target still there, nothing piling up; the success path leaves nothing either.
+Before the fix, three of the five scenes end with "target table absent, temp table absent": not one row of what was written can be read back. After the fix those three each leave a complete temp table whose name the error gives out, readable as three rows with `load_table`; the scene where `drop` did not take effect cleans up as before, the target still there, nothing piling up; the success path leaves nothing either.
 
-When the target is still there, cleanup works as usual: the upstream regression test runs this path three times in a row and both the target table and the temp table list stay clean — which is what the tests added during the PR revision are there to guard.
+When the target is still there, cleanup works as usual: the upstream regression test runs this path three times in a row and both the target table and the temp table list stay clean, which is what the tests added during the PR revision are there to guard.
 
 One environment snag while reproducing: pixeltable bundles PostgreSQL 16, and on this machine with a Chinese locale the bundled `initdb` fails to build a UTF-8 cluster, reporting `invalid byte sequence for encoding "UTF8"` during post-bootstrap. The demo creates the cluster with `-E SQL_ASCII --locale=C` first, then rebuilds the `postgres` and `pixeltable` databases from `template0` as UTF-8. On a machine with a normal locale the step is unnecessary.
 

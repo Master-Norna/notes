@@ -10,19 +10,19 @@ Before the fix (`main` as of the parent of `251b3927`):
 
 Two numbers one apart: the true variance is **0.25**. Three consecutive integers: the true value is **2/3**. The command returns a negative number, a `NaN`, and a zero.
 
-A variance is a sum of squares. How can it be negative? That is the interesting part: the minus sign is not garbage out of nowhere. It is floating-point subtraction honestly reporting what it computed — two nearly equal numbers are subtracted, everything left in the low bits is noise, and the sign falls out of rounding. `math stddev` then takes the square root, and the noise becomes a quiet `NaN`.
+A variance is a sum of squares. How can it be negative? That is the interesting part: the minus sign is not garbage out of nowhere. It is floating-point subtraction honestly reporting what it computed: two nearly equal numbers are subtracted, everything left in the low bits is noise, and the sign falls out of rounding. `math stddev` then takes the square root, and the noise becomes a quiet `NaN`.
 
-The fix landed in nushell on 10 October 2026 ([#19108](https://github.com/nushell/nushell/pull/19108), squashed to [`251b3927`](https://github.com/nushell/nushell/commit/251b39276970c015fb6d97d9ee750fe14788f62c), milestone 1.0). What is worth writing about is not "a more stable formula replaced an unstable one", but **which one was chosen**: the first version fixed the three commands in the report and broke a case that had been correct — constant series. What shipped shifts the origin to the minimum before doing the two-pass.
+The fix landed in nushell on 10 October 2026 ([#19108](https://github.com/nushell/nushell/pull/19108), squashed to [`251b3927`](https://github.com/nushell/nushell/commit/251b39276970c015fb6d97d9ee750fe14788f62c), milestone 1.0). What is worth writing about is not "a more stable formula replaced an unstable one", but **which one was chosen**: the first version fixed the three commands in the report and broke a case that had been correct (constant series). What shipped shifts the origin to the minimum before doing the two-pass.
 
 The conclusions up front:
 
 - The culprit is the one-pass identity `S = Σx² − (Σx)²/n`. It is exact in mathematics and hopeless in floating point: to get 0.25 you have to subtract two numbers around 10¹⁷, where the f64 ulp is 32 and every low bit is rounding noise. The result can be 0, any positive number, or a negative one.
 - The plain two-pass method (mean first, then sum of squared deviations) removes the cancellation, but **the mean itself has to be summed first**: constant series get polluted by that sum's rounding, and `1e308` overflows while summing.
-- Subtracting `min` first and running the two passes in residual coordinates kills both problems at once: the residuals of a constant series are exactly 0, and the overflow threshold drops from the data's magnitude to `range`. This is not a guarantee — the sum of squares can still overflow even when the true variance fits in f64 (Section 7, item 2).
+- Subtracting `min` first and running the two passes in residual coordinates kills both problems at once: the residuals of a constant series are exactly 0, and the overflow threshold drops from the data's magnitude to `range`. This is not a guarantee: the sum of squares can still overflow even when the true variance fits in f64 (Section 7, item 2).
 
 ---
 
-If you are short on time: Sections 1–3 are the main line — problem, fix, trade-off. Sections 4 and 5 are closer to an appendix: the full experiment and the test list. Come back to them later.
+If you are short on time: Sections 1–3 are the main line (problem, fix, trade-off). Sections 4 and 5 are closer to an appendix: the full experiment and the test list. Come back to them later.
 
 ## 1. The error is not in the derivation but in the cancellation
 
@@ -56,7 +56,7 @@ Walk the first command from the report:
 
 The three-integer case is blunter: `Σx²` and `(Σx)²/n` are both around `3×10¹⁸`, where the ulp is 512; the true `S = 2`, and after converting both sides to f64 and dividing, the answer is `0.0`.
 
-A negative variance is mathematically impossible, which makes it a rather good alarm. In Chan et al.'s words it is "a blessing in disguise since this at least alerts the programmer that disastrous cancellation has occurred" — except `math stddev` turned it into a silent `NaN`.
+A negative variance is mathematically impossible, which makes it a rather good alarm. In Chan et al.'s words it is "a blessing in disguise since this at least alerts the programmer that disastrous cancellation has occurred", except `math stddev` turned it into a silent `NaN`.
 
 ---
 
@@ -82,7 +82,7 @@ That is `r = x − min`, `m = Σr/n`, `var = Σ(r − m)² / denom`. In implemen
 The shift is an identity: `Σ(x−d − (x̄−d))² = Σ(x−x̄)²`. Subtracting the same constant from every value cannot change a variance. In floating point it buys four things:
 
 1. **The condition number decouples from the data's absolute size.** After shifting, `κ_d = ‖x−d‖₂/√S`. Chan et al. give a clean bound: as long as `d` lies in `[min, max]`, `κ_d² < 1 + N`. Choosing `d = min` is the least effort among them: it is one of the data points, the residuals are non-negative, and they are bounded by `range`. The magnitude `a` disappears from the formula.
-2. **Constant series are exactly zero.** Every residual is `x − x = 0`, the mean is 0, the sum of squares is 0 — regardless of whether `a` is 0.3 or 1e150.
+2. **Constant series are exactly zero.** Every residual is `x − x = 0`, the mean is 0, the sum of squares is 0, regardless of whether `a` is 0.3 or 1e150.
 3. **Neither pass cancels.** The residuals are non-negative, so averaging them is a sum of positive numbers; the second pass adds squares, which is even safer. Error accumulates linearly in the number of terms instead of being amplified by `κ²`.
 4. **The overflow threshold drops from `a` to `range`.** Residuals are bounded by `range`, so `Σr ≤ n·range` rather than `n·a`. But that lowers the threshold, it does not remove it: the sum of squares has to fit in f64, and `ss ≈ n·var`, so even when `var` itself is representable, some `d²` or `ss` can overflow first. Be careful once `range` exceeds about `1.3×10¹⁵⁴`, or when `n·range²` approaches the f64 maximum (Section 7, item 2).
 
@@ -95,7 +95,7 @@ The shift is an identity: `Σ(x−d − (x̄−d))² = Σ(x−x̄)²`. Subtracti
 
 Chan et al. warn about exactly this: using the **computed mean** as the shift degrades the condition bound to `1 + N²κ²u²`, and "One can easily construct examples where the computed mean does not even lie between min *xᵢ* and max *xᵢ*". `min` needs nothing computed first; it is already there in the input, exact.
 
-`min` rather than the first element, because that keeps the residuals non-negative and their bound as tight as possible; and the choice of origin does not depend on element order. Note that this applies to the origin only: the sums are still sequential, and a different order can change the last few ulps (Section 3, the Welford bullet, has an example). Any data point works as a shift — `κ² < 1+N` holds all the same.
+`min` rather than the first element, because that keeps the residuals non-negative and their bound as tight as possible; and the choice of origin does not depend on element order. Note that this applies to the origin only: the sums are still sequential, and a different order can change the last few ulps (Section 3, the Welford bullet, has an example). Any data point works as a shift: `κ² < 1+N` holds all the same.
 
 ---
 
@@ -127,19 +127,19 @@ So every candidate was measured. The table below is `variance_demo`'s output (po
 
 Case by case, every variant has its own pit:
 
-- **Plain two-pass**: the cancellation is gone, but constant series regress (`1e150` repeated 64 times, `0.3` repeated 10 times), and the mean overflows on `[1e308 1e308]`. It also returns 0.5 for `[2⁵², 2⁵²+1]` — the sum `2⁵³+1` rounds to `2⁵³`, the mean becomes `2⁵²`, and the second deviation is computed as 1.
+- **Plain two-pass**: the cancellation is gone, but constant series regress (`1e150` repeated 64 times, `0.3` repeated 10 times), and the mean overflows on `[1e308 1e308]`. It also returns 0.5 for `[2⁵², 2⁵²+1]`: the sum `2⁵³+1` rounds to `2⁵³`, the mean becomes `2⁵²`, and the second deviation is computed as 1.
 - **`Σ(x/n)`**: dividing each element by n before summing changes `[1e308 1e308]` from `inf` to 0. But `x/n` is no longer exact, so the residuals of a constant series carry a same-signed error; `1e150` repeated 64 times still fails, and `[2⁶²]×7` returns 1048576.
 - **Corrected two-pass** (`Σd² − (Σd)²/n`, `d = x − x̄`): close to right. It fixes the cases from the report, the constant series, and `[2⁵², 2⁵²+1]`; but the correction term still uses the plain mean, so `[1e308 1e308]` stays `NaN`. It handles constant series by having a second error cancel the first; the shift makes the residuals zero structurally.
-- **Welford**: one pass, stable, common — and **order-dependent**. It gives 0.5 for `[2⁵², 2⁵²+1]` and 0 for `[2⁵²+1, 2⁵²]`: in the second order the mean goes from `2⁵²+1` down by 0.5, landing exactly halfway between two representable numbers, rounds to even back to `2⁵²`, and the second deviation becomes 0. The same multiset, a different order, a different answer — for a shell command that is the hardest kind of behaviour to explain. The shift does not remove order dependence; it pushes the difference into the last bits: `[0, 1e16, 1, 1]` and `[0, 1, 1, 1e16]` differ by one ulp (`1.875×10³¹` versus `1.8749999999999998×10³¹`), never 0.5 versus 0.
+- **Welford**: one pass, stable, common, and **order-dependent**. It gives 0.5 for `[2⁵², 2⁵²+1]` and 0 for `[2⁵²+1, 2⁵²]`: in the second order the mean goes from `2⁵²+1` down by 0.5, landing exactly halfway between two representable numbers, rounds to even back to `2⁵²`, and the second deviation becomes 0. The same multiset, a different order, a different answer: for a shell command that is the hardest kind of behaviour to explain. The shift does not remove order dependence; it pushes the difference into the last bits: `[0, 1e16, 1, 1]` and `[0, 1, 1, 1e16]` differ by one ulp (`1.875×10³¹` versus `1.8749999999999998×10³¹`), never 0.5 versus 0.
 - **Shifted origin**: hits all of the above.
 
-One more comparison that is easy to miss: **the one-pass formula is often exact on constant series**. That is the one scenario it wins, and the reason you cannot just swap in the plain two-pass method — a fix has to satisfy both "no cancellation under a large offset" and "constant series still give 0", and shifting by `min` is the shortest path that does both.
+One more comparison that is easy to miss: **the one-pass formula is often exact on constant series**. That is the one scenario it wins, and the reason you cannot just swap in the plain two-pass method: a fix has to satisfy both "no cancellation under a large offset" and "constant series still give 0", and shifting by `min` is the shortest path that does both.
 
 ---
 
 ## 4. Measurements: how the error grows with magnitude
 
-Construct a dataset: `a, a+1, …, a+63`, whose true variance is fixed at `(64²−1)/12 = 341.25`. Let `a` run from 10⁰ to 10¹⁵, taking 16 mantissas per decade (`a = 10^t·(1 + j/16)`) — 256 samples in total — and compare the relative error of the one-pass formula against the shifted two-pass.
+Construct a dataset: `a, a+1, …, a+63`, whose true variance is fixed at `(64²−1)/12 = 341.25`. Let `a` run from 10⁰ to 10¹⁵, taking 16 mantissas per decade (`a = 10^t·(1 + j/16)`), 256 samples in total, and compare the relative error of the one-pass formula against the shifted two-pass.
 
 ![Error of the one-pass formula as the data's magnitude grows](assets/fig1_variance_error.png)
 
@@ -166,13 +166,13 @@ This subsection explains the integer samples above; it is not a theorem about ex
 
 `Σx²` is a sum of 64 squares, each about `a²`. On this grid (`a` is an integer once `t ≥ 4`), every step stays an exact integer as long as the running sum does not cross `2⁵³`: `64a² < 2⁵³ ≈ 9.0×10¹⁵` gives `a` just under `1.186×10⁷`. The measured knee is a little above that line, near `1.19×10⁷`: between `2⁵³` and `2⁵⁴` the ulp is 2, so integers still sit on grid points and a few samples happen to avoid rounding. Of the 116 exact samples, 112 are below 10⁷ and the other 4 fall between 10⁷ and `1.19×10⁷`.
 
-The subtrahend `(Σx)²/64` is exact over the same range, but not because of its size: when `a` is an integer, `Σx = 64a + 2016` is a multiple of 32, its square is a multiple of 1024, and the ulp at that magnitude is at most 128 — so the squaring itself does not round. Both intermediate terms are exact, and the difference is the exact 21840.
+The subtrahend `(Σx)²/64` is exact over the same range, but not because of its size: when `a` is an integer, `Σx = 64a + 2016` is a multiple of 32, its square is a multiple of 1024, and the ulp at that magnitude is at most 128, so the squaring itself does not round. Both intermediate terms are exact, and the difference is the exact 21840.
 
 For a general set of floats neither holds automatically: the sum of squares rounds, `(Σx)²` rounds, and the error bound is still `N·κ²·u`, growing with the square of mean-over-standard-deviation. This line explains an experiment, not a guarantee.
 
 ### Three boundaries
 
-- **`[2⁵², 2⁵²+1]` → 0.25.** Both values are exactly representable in f64; after the shift the residuals are 0 and 1, the mean is 0.5, the variance is 0.25, all exact. A test pins this down — it is the smallest proof that the shift makes the subtraction exact.
+- **`[2⁵², 2⁵²+1]` → 0.25.** Both values are exactly representable in f64; after the shift the residuals are 0 and 1, the mean is 0.5, the variance is 0.25, all exact. A test pins this down: it is the smallest proof that the shift makes the subtraction exact.
 - **`[2⁵³+1, 2⁵³+2]` → 1.0.** As `i64` they are exact; converted to `f64` they land on `2⁵³` and `2⁵³+2`, whose true variance is 1.0 (the original integers would give 0.25). This is a cost of the conversion to `f64`, not a regression, and both the release note and the code comment say so (`math avg` has been making the same trade-off for a long time).
 - **`[4000000000, 4000000001]` → 0.25.** The old path squared with `Value::mul` (`checked_mul`), and `1.6×10¹⁹` exceeds `i64`, so it reported `OperatorOverflow`; now it computes in f64. That is a user-visible behaviour change: from an error to an approximation.
 
@@ -202,7 +202,7 @@ The fix ships 9 `math variance` integration tests and 1 `math stddev` test:
 Two things about how the float tests are written:
 
 1. **Every expected value is exactly representable**: 0.25, 0.5, 0, 1.0. The correct answer for these cases is exact, so the assertion uses exact equality, not an epsilon. A tolerance like `1e-9` would let real regressions through.
-2. **The `2/3` case is written `2.0 / 3.0`**, taking the same rounding path as `ss / denom` in the code — both divide 2 by 3 once, so the results must agree. That is not "approximately equal", it is the same operation.
+2. **The `2/3` case is written `2.0 / 3.0`**, taking the same rounding path as `ss / denom` in the code; both divide 2 by 3 once, so the results must agree. That is not "approximately equal", it is the same operation.
 
 Both **sides** of a boundary are pinned, too: `[4000000000, 4000000001]` is the side where the old path errored and the new one is exact; `[2⁵³+1, 2⁵³+2]` is the side where the conversion to f64 makes it approximate. Pin one side only and a moving boundary goes unnoticed; pin both and the boundary is boxed in.
 
@@ -226,12 +226,12 @@ What they have in common: **none of them is "one-pass identity + sequential summ
 
 ## 7. Bounds, wording, and open questions
 
-1. **"The shift is exact for every input" needs a caveat.** The merged comment says exactly that. Strictly, `x − min` is guaranteed exact (Sterbenz's lemma) only when `min > 0` and `x ≤ 2·min`; in general the residual takes one rounding, with an error on the scale of `range`. The two properties the algorithm actually relies on are unaffected: the residuals of a constant series are exactly 0, and residuals are bounded by `range`, so `κ` does not grow with `a`. The comment deserves a more accurate wording in a follow-up PR — it does not change any result, but it will mislead the next person reading the code.
+1. **"The shift is exact for every input" needs a caveat.** The merged comment says exactly that. Strictly, `x − min` is guaranteed exact (Sterbenz's lemma) only when `min > 0` and `x ≤ 2·min`; in general the residual takes one rounding, with an error on the scale of `range`. The two properties the algorithm actually relies on are unaffected: the residuals of a constant series are exactly 0, and residuals are bounded by `range`, so `κ` does not grow with `a`. The comment deserves a more accurate wording in a follow-up PR: it does not change any result, but it will mislead the next person reading the code.
 2. **The sum of squares can still overflow, even when the true variance is representable.** 99 zeros plus one `1e155`: the true variance `9.9×10³⁰⁷` fits in f64, but after the shift the largest deviation is `9.9×10¹⁵⁴`, its square overflows, and the result is `inf`. Since `ss ≈ n·var`, `var` has to be below roughly `MAX/n` to be safe. This is a ceiling shared by every implementation that accumulates squared deviations in f64 before dividing by n; #19108 only moved the trigger from "data far from zero" to "`range` is large".
 3. **No promises for input whose true value exceeds f64.** The variance of `1e300` and `1e300+1e285` is `2.5×10⁵⁶⁹`, which f64 cannot hold; `inf` or `NaN` are both reasonable results.
 4. **Integers above `2⁵³` are approximate.** Consistent with `math avg`, and stated in the release note.
 5. **The error bound is not zero for large N.** Per Chan et al.'s Table 1, the two-pass bound is `N·u + N²·κ²·u²`; after shifting to `min` and substituting `κ_d² < 1 + N`, the second term becomes `N³·u²`. At N = 10⁷ that is about `1.2×10⁻¹¹`, still below the first term `N·u ≈ 1.1×10⁻⁹`; around a hundred million elements the second term catches up. Every case in this post is under 64 elements.
-6. **The one-pass formula is often exact on constant series** — that is its last redoubt, and any replacement has to show it does not retreat from it.
+6. **The one-pass formula is often exact on constant series**: that is its last redoubt, and any replacement has to show it does not retreat from it.
 
 ---
 
@@ -273,4 +273,4 @@ On the nushell side, three commands verify it (a build containing `251b3927` is 
 
 ② Cost: a tight loop over 10M f64 values takes 5.2–5.9 ms one-pass and 16–18 ms for the shifted two-pass (mean of 20 runs; i9-13900HX, rustc 1.98.1, `--release`, data `5.0625×10⁸ + i mod 1000`). The shift is three passes in implementation (min, residual mean, sum of squares); what it adds is a constant number of memory sweeps, and the complexity is still O(n). Inside nushell every element also goes through `to_unit_f64` first, a fixed cost both algorithms pay.
 
-③ Four claims were corrected during revision. First, "the plain two-pass breaks constant series" was initially attributed to "an inaccurate mean"; more precisely, the mean's summation error is on the scale of the data's magnitude a, so the residuals are no longer 0 — once the shift removes that step, the zero for constant series is structural. Second, the error bound in Section 7 was first written as `κ²u + N²κ²u²`; against Table 1, row 3, the correct form is `N·u + N²·κ²·u²`. Third, Section 2 first said "overflow only happens when range approaches the f64 maximum"; in fact 99 zeros plus one `1e155` overflows in the square even though the true variance is representable. Fourth, Section 4 first attributed the knee to "both intermediate terms being exact"; in fact the minuend crosses 2⁵³ first, and the subtrahend stays exact only because of its divisibility structure.
+③ Four claims were corrected during revision. First, "the plain two-pass breaks constant series" was initially attributed to "an inaccurate mean"; more precisely, the mean's summation error is on the scale of the data's magnitude a, so the residuals are no longer 0; once the shift removes that step, the zero for constant series is structural. Second, the error bound in Section 7 was first written as `κ²u + N²κ²u²`; against Table 1, row 3, the correct form is `N·u + N²·κ²·u²`. Third, Section 2 first said "overflow only happens when range approaches the f64 maximum"; in fact 99 zeros plus one `1e155` overflows in the square even though the true variance is representable. Fourth, Section 4 first attributed the knee to "both intermediate terms being exact"; in fact the minuend crosses 2⁵³ first, and the subtrahend stays exact only because of its divisibility structure.

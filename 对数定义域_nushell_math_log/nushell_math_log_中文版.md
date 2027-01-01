@@ -40,7 +40,7 @@ fn require_positive_base(base: Spanned<f64>, head: Span) -> Result<f64, ShellErr
 }
 ```
 
-读起来像一道完整的检查：坏值是「≤ 0」。可 1 是正数，+∞ 是正数，两个都从判据正中间走了过去。NaN 更特殊——**它跟任何值比较都为假**，`NaN <= 0.0` 是假，所以这个 `if` 根本没有看见它。这道守卫漏掉的是三样东西：判据没想到的两个正数（1、+∞），和判据没法比较的那个值（NaN）。
+读起来像一道完整的检查：坏值是「≤ 0」。可 1 是正数，+∞ 是正数，两个都从判据正中间走了过去。NaN 更特殊：**它跟任何值比较都为假**，`NaN <= 0.0` 是假，所以这个 `if` 根本没有看见它。这道守卫漏掉的是三样东西：判据没想到的两个正数（1、+∞），和判据没法比较的那个值（NaN）。
 
 输入侧是同一句话换了个主语：
 
@@ -55,7 +55,7 @@ if val <= 0.0 {
 
 `NaN <= 0.0` 同样是假，于是 `NaN | math log 2` 一路走到 `val.log(2)`，返回 NaN。
 
-守卫的形状是「如果坏，就报错」。这个形状默认了一件事：坏值都答得出「我 ≤ 0 吗」。NaN 答不出任何比较，它不是坏在数值上，而是根本不在数轴上。
+守卫的形状是「如果坏，就报错」。这个形状默认了一件事：坏值都答得出「我 ≤ 0 吗」。NaN 答不出任何比较：它根本不在数轴上，谈不上数值上的好坏。
 
 ## 首稿补了 1 和 NaN
 
@@ -78,11 +78,11 @@ if base.item.is_nan() || base.item <= 0.0f64 || base.item == 1.0f64 {
 
 > `+inf` still gets through. The comment above says the domain is the open interval `(0, 1) ∪ (1, Inf)`, but this condition accepts `inf`... That is the same silent-garbage result this PR fixes for `1` and `NaN`.
 
-评审正文里的那一条，说的是另一侧——不在这个 diff 里、但同一个函数里的输入检查：
+评审正文里的那一条，说的是另一侧，不在这个 diff 里、但同一个函数里的输入检查：
 
 > It's the same class of bug on the input side.
 
-两条其实是两种漏法。`+inf` 是判据写窄了：`is_nan()` 只挡 NaN，没管无穷，而正无穷和负无穷在这个函数里的命运并不一样——`-inf` 被 `<= 0` 挡下，`+inf` 没有。输入侧的 NaN 则是同一个形状又出现了一次：又一个「如果坏就报错」，又一次看不见 NaN。
+两条其实是两种漏法。`+inf` 是判据写窄了：`is_nan()` 只挡 NaN，没管无穷，而正无穷和负无穷在这个函数里的命运并不一样：`-inf` 被 `<= 0` 挡下，`+inf` 没有。输入侧的 NaN 则是同一个形状又出现了一次：又一个「如果坏就报错」，又一次看不见 NaN。
 
 ## 合并版把一侧补全，把另一侧翻过来
 
@@ -137,11 +137,11 @@ if val > 0.0 {
 
 ## 测试里还有三件事
 
-首稿的测试里有一条精确浮点断言：`16 | math log 2.718281828459045` 应当等于 `2.772588722239781`。这台机器上它确实等于——逐位相同，`0x40062e42fefa39ef`。但等式两边都不是凭空的数：分母是 `ln(2.718281828459045)`，这个值只是四舍五入到 1，并不正好是 1；Rust 自己的文档就写着 [`f64::log`](https://doc.rust-lang.org/std/primitive.f64.html#method.log) 的精度"varies by platform, Rust version, and can even differ within the same execution from one invocation to the next"。
+首稿的测试里有一条精确浮点断言：`16 | math log 2.718281828459045` 应当等于 `2.772588722239781`。这台机器上它确实等于：逐位相同，`0x40062e42fefa39ef`。但等式两边都不是凭空的数：分母是 `ln(2.718281828459045)`，这个值只是四舍五入到 1，并不正好是 1；Rust 自己的文档就写着 [`f64::log`](https://doc.rust-lang.org/std/primitive.f64.html#method.log) 的精度"varies by platform, Rust version, and can even differ within the same execution from one invocation to the next"。
 
-把分母换成 1 下面一个 ulp 的 `0.9999999999999999`，同一个式子给出 `2.7725887222397816`，断言当场翻掉。这不是说哪个平台真的算错过，而是说这条断言把正确性押在了 libm 的最后一个比特上。评审的建议是换成有精确结果的底数：`16 | math log 4` 得 `2.0`，`8 | math log 0.5` 得 `-3.0`。
+把分母换成 1 下面一个 ulp 的 `0.9999999999999999`，同一个式子给出 `2.7725887222397816`，断言当场翻掉。问题不在哪个平台真的算错过：这条断言把正确性押在了 libm 的最后一个比特上。评审的建议是换成有精确结果的底数：`16 | math log 4` 得 `2.0`，`8 | math log 0.5` 得 `-3.0`。
 
-第二件事是覆盖：首稿的测试全在 `b > 1` 那一半，`(0, 1)` 这一半一次都没跑过——而那正是 PR 自己说合法的另一半定义域。
+第二件事是覆盖：首稿的测试全在 `b > 1` 那一半，`(0, 1)` 这一半一次都没跑过：而那正是 PR 自己说合法的另一半定义域。
 
 第三件事是重复：`16 | math log 2` 已经有 `const_log` 覆盖，`100 | math log 10` 是 `examples()` 的第一条，`test_examples` 会执行它。另外 `NaN` 在 nushell 里是字面量，不必用 `inf - inf` 去造。
 

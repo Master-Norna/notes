@@ -6,7 +6,7 @@
 
 这不是一个包改了名字。它们是同一个 ZIP 里的两个项目：一个在根目录，一个在子目录。**文件没有拿错，文件里面的项目却选错了。**
 
-这是十月最后一周里，同一段导出路线上补的第三处。第一处是 [PDM #3954](https://github.com/pdm-project/pdm/pull/3954)，10 月 24 日提出，25 日凌晨合并，管入口——归档 URL 里的 `#subdirectory=...` 能不能进到 requirement 里。第二处是 #3956，25 日提出，27 日凌晨合并，管读入端——锁文件里的归档哈希别在重新打开时丢掉；上一篇[《锁文件里明明有哈希，PDM 为什么说没有？》](../锁文件哈希_pdm/pdm_锁文件里的哈希去哪了_中文版.md)写的就是它。
+这是十月最后一周里，同一段导出路线上补的第三处。第一处是 [PDM #3954](https://github.com/pdm-project/pdm/pull/3954)，10 月 24 日提出，25 日凌晨合并，管入口：归档 URL 里的 `#subdirectory=...` 能不能进到 requirement 里。第二处是 #3956，25 日提出，27 日凌晨合并，管读入端：锁文件里的归档哈希别在重新打开时丢掉；上一篇[《锁文件里明明有哈希，PDM 为什么说没有？》](../锁文件哈希_pdm/pdm_锁文件里的哈希去哪了_中文版.md)写的就是它。
 
 第三处是 [PDM #3964](https://github.com/pdm-project/pdm/pull/3964)。28 日提出，29 日 12:04:27 批准，12:04:38 合并，中间隔了十一秒。生产代码两行。要看出这两行为什么省不掉，得把已经修过的入口、一次成功的导出，以及导出之后的重新读取，按它们发生的顺序连起来看。（日期都按 GitHub 记录的 UTC。）
 
@@ -14,7 +14,7 @@
 
 归档里有三个项目：根目录的 `parent`，子目录 `src/a&b` 里的 `child`，另放一个 `src/a` 里的 `decoy`。它们各自声明不同的依赖，才看得出实际读到了谁；普通目录的对照，把同一个 child 放在 `src/child`。
 
-要用的不是解压后随便哪个 `pyproject.toml`，而是明确指到子目录的那个：
+要用的是明确指到子目录的那个 `pyproject.toml`：
 
 ```text
 child @ file:///.../bundle.zip#subdirectory=src/a%26b
@@ -54,19 +54,19 @@ sha256 = "…"
 
 名字有了，文件有了，哈希也有了，唯独没说 child 在 ZIP 的哪里。
 
-内存里的 requirement 一直带着 `subdirectory`。可[父提交的 pylock 写出器](https://github.com/pdm-project/pdm/blob/7aaeb992092d827dee173e60e82cfffa0a5b9676/src/pdm/formats/pylock.py#L33-L69)的 archive 分支只写了下载 URL、可选路径和哈希——这个独立的属性没写出去。
+内存里的 requirement 一直带着 `subdirectory`。可[父提交的 pylock 写出器](https://github.com/pdm-project/pdm/blob/7aaeb992092d827dee173e60e82cfffa0a5b9676/src/pdm/formats/pylock.py#L33-L69)的 archive 分支只写了下载 URL、可选路径和哈希：这个独立的属性没写出去。
 
 容易走岔的地方也在这里：URL 里的 fragment 确实没了，看着最直接的修法就是把 `#subdirectory=...` 留下。
 
 但 [`get_full_url()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/requirements.py#L372-L407) 去掉 fragment，并不是这次要推翻的选择。下载地址说的是取哪一个归档；从归档里挑哪个项目，pylock 有自己的 `archive.subdirectory` 字段。不能因为 URL 不再带选择器，就让选择器从记录里彻底消失。
 
-**丢掉的不是下载地址的一段尾巴，而是一次格式转换没有接住的项目位置。**
+**丢掉的是一次格式转换没有接住的项目位置，不是下载地址的一段尾巴。**
 
 ## 三、哈希正确，恰好无法替它作证
 
 上一篇的问题，是文件里的哈希在读入时没有恢复。这次要看的两个版本，都已经包含那个读入修复：哈希完整保留，子目录照样可能不见。
 
-几个 PR 不能各讲各的，原因就在这——它们接通的是同一条路线上的不同站。
+几个 PR 不能各讲各的，原因就在这：它们接通的是同一条路线上的不同站。
 
 | 修复 | 接通了哪一段 | 不能代替什么 |
 |---|---|---|
@@ -78,7 +78,7 @@ sha256 = "…"
 
 > “Neither wrote `archive.subdirectory` in the pylock converter.”
 
-前两项都没有在 pylock 转换器里写出这个字段。不是同一个补丁反复没修好，是同一份信息换一种表示，每一站都得有人接手。
+前两项都没有在 pylock 转换器里写出这个字段。不是同一个补丁反复没修好：同一份信息换一种表示，每一站都得有人接手。
 
 一个 ZIP 完全可以包含多个 `pyproject.toml`。选 parent、选 child、选 decoy，归档字节都可以一模一样。SHA-256 只能核对拿到的是否仍是这份归档，补不出「进哪个目录」这个选择。
 
@@ -110,9 +110,9 @@ subdirectory = "src/a&b"
 
 包名不用改。哈希不用重算，下载 URL 也不用把 fragment 拼回去。要恢复的是下次打开这份归档时进哪个目录。
 
-[pylock 读入器](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/repositories/lock.py#L141-L148)本来就会读 `archive.subdirectory`，把它交回 requirement。不是 reader 不懂这个字段，是 writer 根本没给它写。
+[pylock 读入器](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/repositories/lock.py#L141-L148)本来就会读 `archive.subdirectory`，把它交回 requirement。reader 懂这个字段，writer 根本没给它写。
 
-随后，[`as_file_link()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/requirements.py#L372-L379)把子目录重新放进安装链接；[`_unpack()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/candidates.py#L468-L491)交给解包器选目录；[`prepare_metadata()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/candidates.py#L511-L524)再从实际选中的路径读项目元数据。这才解释了开头那个看起来不可能的组合：记录里写着 child，元数据却来自 parent。名字来自锁文件，元数据来自后来真正打开的那个目录——两者不是同一次读取里的同一个事实。
+随后，[`as_file_link()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/requirements.py#L372-L379)把子目录重新放进安装链接；[`_unpack()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/candidates.py#L468-L491)交给解包器选目录；[`prepare_metadata()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/candidates.py#L511-L524)再从实际选中的路径读项目元数据。这才解释了开头那个看起来不可能的组合：记录里写着 child，元数据却来自 parent。名字来自锁文件，元数据来自后来真正打开的那个目录：两者不是同一次读取里的同一个事实。
 
 ## 五、换一次全新的读取，看它究竟打开谁
 
@@ -136,7 +136,7 @@ subdirectory = "src/a&b"
 
 ## 六、六天、三处，和最后那一站
 
-10 月 24 日到 29 日，这条路上补了三处：入口、读入端的哈希、写出端的目录。每次改动都不大——这次两行——大的是它们在一条链上各自负责的那一段。
+10 月 24 日到 29 日，这条路上补了三处：入口、读入端的哈希、写出端的目录。每次改动都不大（这次两行），大的是它们在一条链上各自负责的那一段。
 
 只看两行补丁，最容易把前后最值钱的部分压掉：入口已经修过，哈希也已经修过，导出照样能成功地把另一项信息丢掉。每一站单看都正常，重新打开归档，才发现拿到的已不是当初选的那个项目。
 

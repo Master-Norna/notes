@@ -26,7 +26,7 @@ The re-measurement comes down to three things. `temperature=0` for reproducibili
 
 | Input | Prefill | Single-stream decode |
 | --- | ---: | ---: |
-| Short context | — | 306 tok/s |
+| Short context | n/a | 306 tok/s |
 | 4K | 2200 tok/s | 125–164 tok/s |
 | 32K | 2830 tok/s | 203 tok/s |
 | 128K | 2970 tok/s | 176 tok/s |
@@ -44,7 +44,7 @@ All four were hit, not derived; run them again and the results are the same.
 
 **TP has to be 4.** At TP2 the weights alone take 19.63 GiB on a single card, and past 21.31 / 21.48 GiB even 144 MiB cannot be found: straight OOM. The four cards must form one set; there is no "run a replica on each half" split.
 
-**KV has to be fp8.** The sparse-attention indexer accepts only three main KV types — BF16, FP8-E4M3 and NVFP4 — and anything else fails to start:
+**KV has to be fp8.** The sparse-attention indexer accepts only three main KV types (BF16, FP8-E4M3 and NVFP4), and anything else fails to start:
 
 ```text
 NotImplementedError: Qwen4Exp QSA requires BF16, FP8 E4M3 or NVFP4 main KV
@@ -82,7 +82,7 @@ On this machine, 200K is a pure loss: one-fifth of the 1M context, and the KV po
 
 A 386K-token input takes 160 seconds to prefill; 770K tokens ran for 20 minutes and was still not done. The cost of the 10 full-attention layers grows with the square of the length. 1M is the interface ceiling, not the working ceiling.
 
-Needle recall — reciting the archive number verbatim — hit all five tiers:
+Needle recall (reciting the archive number verbatim) hit all five tiers:
 
 | Context | Needle depth | Result |
 | --- | --- | --- |
@@ -171,7 +171,7 @@ Image tokens are billed roughly one per 32×32 pixels: when width and height are
 
 Three 480×320 images sent together total 450 tokens; multiple images are fine. To see how much context one image takes, read `usage.prompt_tokens_details.multimodal_tokens.image`: it reports faithfully on multimodal requests and is null on text-only ones. To tell whether a request went through the vision path, check that, more reliable than checking whether the body is empty.
 
-Measured results: Chinese-table OCR (4 columns × 4 rows, with red annotations) came out fully correct, and it even pointed out that the table's body text and annotations contradict each other; the details of a 960×1280 generated image — a cup resting on a red notebook, a flip clock showing 3:15, the "AI-generated" watermark in the lower-right corner — were all recognized; with three images sent together, order and labels were all correct.
+Measured results: Chinese-table OCR (4 columns × 4 rows, with red annotations) came out fully correct, and it even pointed out that the table's body text and annotations contradict each other; the details of a 960×1280 generated image (a cup resting on a red notebook, a flip clock showing 3:15, the "AI-generated" watermark in the lower-right corner) were all recognized; with three images sent together, order and labels were all correct.
 
 ## Tool calling has to be enabled explicitly
 
@@ -185,6 +185,6 @@ Adding `--enable-auto-tool-choice --tool-call-parser qwen4` to the startup flags
 
 ## The criterion in one line
 
-On this machine, every impulse to "turn it up a little" gets one question first: which part of memory does it come out of? Out of KV, and it trades context for speed; out of the fixed overhead per block, and it is simply lost. The three numbers — 1M context, 4096 batch, 0.94 memory fraction — were all settled this way.
+On this machine, every impulse to "turn it up a little" gets one question first: which part of memory does it come out of? Out of KV, and it trades context for speed; out of the fixed overhead per block, and it is simply lost. The three numbers (1M context, 4096 batch, 0.94 memory fraction) were all settled this way.
 
 Machine and data: dual Xeon E5-2698 v4, 125 GiB RAM, 4×RTX 2080 Ti 22 GB (modded), PCIe 3.0 without NVLink, Ubuntu 22.04.5, driver 580.178.04, vLLM 0.1.17 (`vLLM-2080Ti-Definitive` branch, rootfs v0.3.5-post4). Collected 2026-12-14.

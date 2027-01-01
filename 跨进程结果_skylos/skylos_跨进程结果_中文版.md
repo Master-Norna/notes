@@ -48,7 +48,7 @@ if index is None:
 
 挂 module 上的好处是同一个 module 只建一次，所有规则共用。代价是 `module.__dict__` 变重，平时没人注意，直到 module 跟着某个结果一起被序列化。
 
-分析结果里每个 `Definition` 带着自己的 AST 节点，节点通过 `parent` 指针能走回 module。这条链本来是给规则用的：从任意一个调用节点向上找作用域。到了进程边界上，它成了序列化的入口——pickle 一个 `Definition`，会顺着 `node.parent` 把整个 module 拖进来，连同挂在 module 上的索引。
+分析结果里每个 `Definition` 带着自己的 AST 节点，节点通过 `parent` 指针能走回 module。这条链本来是给规则用的：从任意一个调用节点向上找作用域。到了进程边界上，它成了序列化的入口：pickle 一个 `Definition`，会顺着 `node.parent` 把整个 module 拖进来，连同挂在 module 上的索引。
 
 ## 缓存里有一个局部函数
 
@@ -80,7 +80,7 @@ AttributeError: Can't get local object '_CallableIndex.flow.<locals>.outer'
 
 `_RandomBindings._flow` 里同样是局部 `outer`，错误消息换成 `_RandomBindings._flow.<locals>.outer`。
 
-这条链要三个条件同时在场：结果里有 `Definition`，`Definition.node` 有 `parent` 指针，module 上挂过索引。缺一个都到不了这里，所以它只在「函数作用域里算过 flow」的文件上出现——只有这类文件会在 `flows` 里留下带闭包的值。
+这条链要三个条件同时在场：结果里有 `Definition`，`Definition.node` 有 `parent` 指针，module 上挂过索引。缺一个都到不了这里，所以它只在「函数作用域里算过 flow」的文件上出现：只有这类文件会在 `flows` 里留下带闭包的值。
 
 ![worker 结果里的引用链：左为父版，右为合并版](assets/pickle-chain.png)
 
@@ -88,9 +88,9 @@ AttributeError: Can't get local object '_CallableIndex.flow.<locals>.outer'
 
 PR 正文列了三条后果：每个受影响文件被分析两次，一次 worker、一次父进程；父进程那次是串行执行的，`jobs=2` 时另一个 worker 空着等父进程腾出手来；每个文件一条 WARNING，带完整 traceback，CI 日志被撑长。
 
-结果每次都对，代价全在时间和日志上。PR 里另一组样本：124 个标准库和项目文件，在 `_CallableIndex` 修好、`_RandomBindings` 还没补上的中间状态，仍有 6 个失败。触发条件很具体——模块层调用、没有 danger 调用的文件、没开 danger 规则的文件都能正常 pickle；只有「函数作用域里算过 flow」的结果过不去。
+结果每次都对，代价全在时间和日志上。PR 里另一组样本：124 个标准库和项目文件，在 `_CallableIndex` 修好、`_RandomBindings` 还没补上的中间状态，仍有 6 个失败。触发条件很具体：模块层调用、没有 danger 调用的文件、没开 danger 规则的文件都能正常 pickle；只有「函数作用域里算过 flow」的结果过不去。
 
-`_retry_in_parent` 不是为 pickle 写的，所以它没区分异常类型。加一个 `except AttributeError` 或者检查消息字符串，能把 pickle 失败单独拎出来——但那只是把「重算」变成「报错」，文件还是没结果。要让结果过边界，只能改对象本身。
+`_retry_in_parent` 不是为 pickle 写的，所以它没区分异常类型。加一个 `except AttributeError` 或者检查消息字符串，能把 pickle 失败单独拎出来：但那只是把「重算」变成「报错」，文件还是没结果。要让结果过边界，只能改对象本身。
 
 它自己也不是无底的：父进程重算再失败，`_retry_in_parent` 打一条 `Parent-process static retry failed`，返回 `None`。重试是一层兜底，不是保证。
 
@@ -157,7 +157,7 @@ ALL PASS
 
 ## 重走的代价
 
-1579 字节本身也是这次修复的一个读数：worker 结果里只带着 module，原来跟着走的 `parents`、`flows`、`watched`、`reads` 全部丢掉。代价挪到了接收方——反序列化后第一次调用 `scope`、`flow`、`names` 之类的入口，要先把索引从 module 重建一遍。重建要遍历 AST，`__init__` 就是这一步，但它不重新解析文件；第一次调用的延迟会比后续高。
+1579 字节本身也是这次修复的一个读数：worker 结果里只带着 module，原来跟着走的 `parents`、`flows`、`watched`、`reads` 全部丢掉。代价挪到了接收方：反序列化后第一次调用 `scope`、`flow`、`names` 之类的入口，要先把索引从 module 重建一遍。重建要遍历 AST，`__init__` 就是这一步，但它不重新解析文件；第一次调用的延迟会比后续高。
 
 `_RandomBindings` 的两个字段也要跟着改，说明这个模式不止一处：挂在 module 上、缓存里带闭包的类，都要单独写一遍 `__getstate__`。上游的 CHANGELOG 把这条列在 `scale` 下，一行。
 

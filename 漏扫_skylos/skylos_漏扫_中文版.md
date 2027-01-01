@@ -9,7 +9,7 @@ def find(graph, name):
     return graph.query(f"MATCH(p:Person {{name: '{name}'}}) RETURN p")
 ```
 
-把 `MATCH(` 改成 `MATCH (`，同一条规则就报了——差别只有一个空格，预筛表里那 3 个 Cypher 字面量都带空格。
+把 `MATCH(` 改成 `MATCH (`，同一条规则就报了：差别只有一个空格，预筛表里那 3 个 Cypher 字面量都带空格。
 
 ## 门口那张词表
 
@@ -42,7 +42,7 @@ _CYPHER_START = re.compile(
 
 `\s*` 接受任意空白：没有、一个、两个、一个换行，都行。**门口的词表只认一个空格，屋里的正则什么都认。** 两份词表各写各的，一份在 `danger.py` 的预筛里，一份在规则文件的正则里。
 
-预筛没命中，`scan_python_security_gaps()` 就不会被调用。这个函数里有 8 个规则 ID：`SKY-D211`、`D212`、`D348`、`D355` 到 `D359`。它们一起不跑——不是少报这一条，是整支跳过。
+预筛没命中，`scan_python_security_gaps()` 就不会被调用。这个函数里有 8 个规则 ID：`SKY-D211`、`D212`、`D348`、`D355` 到 `D359`。它们一起不跑，是整支跳过，不只是少报这一条。
 
 预筛省的是这次 AST 遍历：`scan_python_security_gaps()` 要为每个文件走一遍树，跑八组检查，一行字符串查找能先把大多数文件挡在外面。被挡掉的这一支里，5 条是 HIGH：命令参数拼接（D212）、共享临时目录（D348）、Jinja 关掉 autoescape（D355）、不可信输入选模块（D357）、Gradio 绑所有接口（D358）。它们和 Cypher 没有关系，但和 D211 坐同一条船。
 
@@ -66,7 +66,7 @@ _CYPHER_START = re.compile(
 
 最后一列是把源码直接交给 `python_security_gaps.scan()` 的结果，绕开预筛。11 行全是 1：规则认得每一种拼写，差别全在门口。
 
-会不会漏，还取决于同一个文件里有没有别的词。纯图查询的服务只 import neo4j 驱动，不碰 `requests`、`subprocess` 这些词，整份文件对预筛来说就是无事发生。在这样一份文件里加一行 `import requests`，父版立刻放行——不是因为 Cypher，是因为 requests。
+会不会漏，还取决于同一个文件里有没有别的词。纯图查询的服务只 import neo4j 驱动，不碰 `requests`、`subprocess` 这些词，整份文件对预筛来说就是无事发生。在这样一份文件里加一行 `import requests`，父版立刻放行，原因在 requests，不在 Cypher。
 
 ## 把词表交回给规则
 
@@ -99,7 +99,7 @@ def mentions_graph_query(source: str) -> bool:
 
 ## 第一版 hint 的两个洞
 
-第一版把 hint 锚在开引号上，注释里写着理由：`require a string quote first, so ordinary code such as re.match(pattern) or create(...) does not start the scan`。方向是对的——`re.match(` 不该触发扫描——代价是漏掉了没有紧跟在引号后面的写法：
+第一版把 hint 锚在开引号上，注释里写着理由：`require a string quote first, so ordinary code such as re.match(pattern) or create(...) does not start the scan`。方向是对的（`re.match(` 不该触发扫描），代价是漏掉了没有紧跟在引号后面的写法：
 
 ```python
 ["']{1,3}\s*[^"'\n]*\b(?:MATCH|MERGE|CREATE)\s*\(
@@ -107,7 +107,7 @@ def mentions_graph_query(source: str) -> bool:
 
 10 种非标准写法里，第一版放过 8 种，两种过不了。一种是 `WITH 1 AS one` 换行再 `MATCH(`：`\s*` 吃完换行后，`[^"'\n]*` 只能吃到下一个换行前，`\bMATCH` 接不上。另一种是源码里的 `\nMATCH(`：`\n` 在这里是两个字符，`n` 是词字符，`\b` 不成立。
 
-还有一处不是漏报，是慢。`\s*` 和 `[^"'\n]*` 都能吃空格，一段长空格串会让引擎把所有切法试一遍：
+还有一处是慢，不是漏报。`\s*` 和 `[^"'\n]*` 都能吃空格，一段长空格串会让引擎把所有切法试一遍：
 
 ![第一版 hint 与合并版 hint 在 `label = '<N spaces>'` 上的耗时](assets/backtrack.png)
 
@@ -155,13 +155,13 @@ Static Analysis Results · 2 files analysed
 Found 2 issues: security 2.
 ```
 
-5.6.0 一条不报。我先读了两份词表再跑这三个版本，数字对得上：5.6.0 的 `python_security_gaps.py` 里 `SKY-D211` 出现 0 次，所以不是预筛挡住了带空格的那条，是规则还没进来。5.7.0 与 5.9.0 的两条分别落在 `cypher_nospace.py:5` 和 `cypher_space.py:5`，规则 ID 都是 `SKY-D211`——`cypher_nospace.py:5` 正是 #1228 补上的那一条。这个文件里没有 `requests`、`subprocess` 这些词，旧字面量一条都不命中，5.7.0 仍能对它报出 D211，说明预筛在纯 Cypher 文件上也放行了。
+5.6.0 一条不报。我先读了两份词表再跑这三个版本，数字对得上：5.6.0 的 `python_security_gaps.py` 里 `SKY-D211` 出现 0 次，所以那条带空格的没报，原因是规则还没进来，不是预筛挡住。5.7.0 与 5.9.0 的两条分别落在 `cypher_nospace.py:5` 和 `cypher_space.py:5`，规则 ID 都是 `SKY-D211`：`cypher_nospace.py:5` 正是 #1228 补上的那一条。这个文件里没有 `requests`、`subprocess` 这些词，旧字面量一条都不命中，5.7.0 仍能对它报出 D211，说明预筛在纯 Cypher 文件上也放行了。
 
 ## 哪些版本带着它
 
-- 5.6.0（2026-11-11 发布）及更早：`python_security_gaps.py` 里没有 `SKY-D211`，预筛里也没有那三个 Cypher 字面量——上面三个版本的对照里，5.6.0 对两种写法都是 0 条。
+- 5.6.0（2026-11-11 发布）及更早：`python_security_gaps.py` 里没有 `SKY-D211`，预筛里也没有那三个 Cypher 字面量：上面三个版本的对照里，5.6.0 对两种写法都是 0 条。
 - #1227 与 #1228 同在 2026-11-13 进 `main`，相隔不到八小时。5.7.0（2026-11-19）是第一个同时带上两者的发行版，从它起预筛和规则一致；现在最新是 5.9.0（2026-12-01）。
-- 只有 #1227 的那段窗口只存在于 `main` 上，从 11-13 06:37 到 #1228 合并，没有进过任何发行版——5.6.0 早于它，5.7.0 已经带上修复。
+- 只有 #1227 的那段窗口只存在于 `main` 上，从 11-13 06:37 到 #1228 合并，没有进过任何发行版：5.6.0 早于它，5.7.0 已经带上修复。
 - 窗口里被跳过的是 `scan_python_security_gaps()` 的 8 个规则 ID，其中 5 条 HIGH。扫描不会因此报错，退出码照常，只是这一支没有输出。
 
 要判断一棵树是不是这个窗口，看 `skylos/rules/danger/danger.py` 的预筛元组：同时有 `"match ("` 和 13 个通用词、又没有 `mentions_graph_query`，就是 #1227 到 #1228 之间的形状。三个 wheel 解压后按文件数：5.6.0 的 `danger.py` 里 `mentions_graph_query` 0 次、`"match ("` 0 次，`python_security_gaps.py` 里 `SKY-D211` 0 次；5.7.0 与 5.9.0 这两份文件分别是 2 次、0 次、1 次。

@@ -1,6 +1,6 @@
 # vLLM on four 2080 Ti: TP4 halves single-stream speed, and eight streams are what pay for the cards
 
-Same machine, same model, int8 KV on both: four modded RTX 2080 Ti 22 GB cards in TP4 decode a single stream at half the speed of two cards in TP2 — 14–21 tok/s against 33–36 tok/s.
+Same machine, same model, int8 KV on both: four modded RTX 2080 Ti 22 GB cards in TP4 decode a single stream at half the speed of two cards in TP2, 14–21 tok/s against 33–36 tok/s.
 
 What four cards buy is concurrency. Switching to fp16 KV, turning speculative decoding off and running eight streams gives 168.6 tok/s in total, 7.2× the four-card single-stream number.
 
@@ -8,11 +8,11 @@ None of this came from tuning. Five configurations were tried one after another;
 
 | Configuration | Context | Short context | 90K decode | 8 streams | KV pool (tokens) |
 |---|---|---|---|---|---|
-| 2 cards, TP2, int8 KV | 128K | 33–36 tok/s | 2.3 | — | 181K |
-| 4 cards, TP4, int8 KV | 256K | 14–21 | 1.0 | — | 1.19M |
+| 2 cards, TP2, int8 KV | 128K | 33–36 tok/s | 2.3 | n/a | 181K |
+| 4 cards, TP4, int8 KV | 256K | 14–21 | 1.0 | n/a | 1.19M |
 | 4 cards, TP4, fp16 KV, MTP3 | 256K | 17.6 | 17.6 | 96.8 | 634K |
 | 4 cards, TP4, fp16 KV, MTP off | 256K | 23.5 | 23.5 | 168.6 | 694K |
-| PP2×TP2 | 256K | — | — | 17.8 (4 streams) | — |
+| PP2×TP2 | 256K | n/a | n/a | 17.8 (4 streams) | n/a |
 
 All rows: one machine, one Qwen3.8-27B-FP8, vLLM 0.1.17 on the SM 7.5 branch, collected 2026-11-19. "Short context" means under 4K.
 
@@ -36,7 +36,7 @@ They come in pairs: GPU0 and GPU1 hang off CPU0's PCIe root, GPU2 and GPU3 off C
 
 ![The wiring: two pairs, PHB inside a pair, SYS across pairs, no P2P](assets/fig1_topo.png)
 
-That table already fixes half of the results below. TP2 uses GPU0 and GPU1, and each layer's allreduce stays inside the pair; TP4 crosses QPI on every layer, landing in the far NUMA node's memory and back. vLLM's [custom allreduce](https://github.com/vllm-project/vllm) disables itself automatically beyond two PCIe cards without P2P, leaving [NCCL](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html) to go through memory. Going from two cards to four does not double the communication cost — it switches to a much slower path.
+That table already fixes half of the results below. TP2 uses GPU0 and GPU1, and each layer's allreduce stays inside the pair; TP4 crosses QPI on every layer, landing in the far NUMA node's memory and back. vLLM's [custom allreduce](https://github.com/vllm-project/vllm) disables itself automatically beyond two PCIe cards without P2P, leaving [NCCL](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/index.html) to go through memory. Going from two cards to four does not double the communication cost: it switches to a much slower path.
 
 GPU2 also has the worst cooling: 83 °C at 80% fan, it is the first card to throttle on a long run.
 
@@ -64,7 +64,7 @@ Every generated token reads the whole KV segment out of memory once. int8 halves
 
 Switch to fp16 and turn MTP on along the way: three MTP heads behind the main model, three guessed tokens per step, verified in parallel. The KV pool is 634K tokens, enough for 2.4 full-length sessions; the long context that dropped to 1 tok/s in the previous row runs here.
 
-The server log reports 1.22 accepted draft tokens per step, against 1 token per step without speculation. Measured single-stream throughput is 17.6 tok/s, a quarter below the 23.5 with MTP off — it is slower with the feature on. Three heads mean an extra forward pass and an extra sync every step, plus 60K tokens of KV, and that costs more than the saved steps. At eight streams the gap widens: 96.8 with MTP, 168.6 without, the only difference between the two launches being that switch.
+The server log reports 1.22 accepted draft tokens per step, against 1 token per step without speculation. Measured single-stream throughput is 17.6 tok/s, a quarter below the 23.5 with MTP off; it is slower with the feature on. Three heads mean an extra forward pass and an extra sync every step, plus 60K tokens of KV, and that costs more than the saved steps. At eight streams the gap widens: 96.8 with MTP, 168.6 without, the only difference between the two launches being that switch.
 
 This configuration is permanently off.
 
@@ -107,13 +107,13 @@ Outside the gateway there is one more gate: eight active streams, at most two qu
 
 This configuration is not the best in every column. Short context at 23.5 is slower than the two-card setup's 33–36, and a 3–5 minute cold start is not fast. It wins on 256K and concurrency: 168.6 across eight streams, 7.2× a single stream.
 
-If all you need is short question-answering, two cards are the better deal — 40% faster per stream and a shorter cold start. This machine runs 256K contexts, which is why this configuration stayed.
+If all you need is short question-answering, two cards are the better deal, 40% faster per stream and a shorter cold start. This machine runs 256K contexts, which is why this configuration stayed.
 
 ## How these numbers were read
 
 The numbers above come from two places: the startup log and `nvidia-smi`.
 
-KV pool capacity is in the startup log; the engine reports a total once initialization finishes, and 694K comes from there. Tokens per second are counted per request in the run log: one request for a single stream, eight sent at once for eight. The 43 ms needs no separate measurement — take the reciprocal of 23.5.
+KV pool capacity is in the startup log; the engine reports a total once initialization finishes, and 694K comes from there. Tokens per second are counted per request in the run log: one request for a single stream, eight sent at once for eight. The 43 ms needs no separate measurement: take the reciprocal of 23.5.
 
 Topology and occupancy belong to `nvidia-smi`:
 
@@ -149,7 +149,7 @@ Removing it and going back to the stock scheduler, the same load finishes normal
 
 In hindsight, the order these five configurations were tried in is backwards.
 
-Given a second run, `nvidia-smi topo -p2p` goes first. On a machine with NVLink or P2P, four cards in TP4 is additive; on this X99 board, past two cards every layer's allreduce crosses QPI and TP4 single-stream is necessarily slower than TP2 — no need to try four more configurations to learn that.
+Given a second run, `nvidia-smi topo -p2p` goes first. On a machine with NVLink or P2P, four cards in TP4 is additive; on this X99 board, past two cards every layer's allreduce crosses QPI and TP4 single-stream is necessarily slower than TP2. No need to try four more configurations to learn that.
 
 Next, decide how long a context the machine is meant to serve. int8 KV looks like the only way out when memory is short, but what it buys is 1 tok/s at 90K. When context is long, suspect KV first, before anything else.
 

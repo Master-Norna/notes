@@ -12,7 +12,7 @@ dashboard: http://localhost:8080
 
 ralphex 读一份 Markdown 计划，拆成任务，调用 Claude 或 Codex 执行，进度写进 `progress-*.txt`。`--serve` 起一个 dashboard，用 SSE 把进度推给浏览器。单会话模式下事件源只有一条：进程里的 `BroadcastLogger` 包住 progress logger，每次 `Print` 既写文件，也推事件。
 
-多会话模式多出一条。`--serve` 带 watch 目录时，watcher 扫目录里的 `progress-*.txt`，每个文件建一个 session 和一个 `Tailer`，从字节 0 读——这样别的 run 的进度也能显示。当前这个 run 的进度文件也在被扫的目录里。
+多会话模式多出一条。`--serve` 带 watch 目录时，watcher 扫目录里的 `progress-*.txt`，每个文件建一个 session 和一个 `Tailer`，从字节 0 读，这样别的 run 的进度也能显示。当前这个 run 的进度文件也在被扫的目录里。
 
 watch 目录不是多余的：`--worktree` 的 run 把进度写在自己的 worktree 下，dashboard 要同时看几个 run，就得有个不依赖进程内对象的东西把文件捡起来。`Tailer` 记 `lastOffset`，只读新增的字节；`loadProgressFileIntoSession` 在文件已完成时一次读全量。两条读法都默认「这个文件没有别人在实时推」。
 
@@ -31,7 +31,7 @@ session 注册进 `SessionManager`。`BroadcastLogger` 每写一行，先落进 
 
 watcher 发现同一个文件后，走 `updateSession` → `handleStateTransition` → `StartTailing`，tailer 从 offset 0 读。文件里已经有 `BroadcastLogger` 刚写下的行，同一行于是被第二次发布：一次来自内存，一次来自文件。
 
-watcher 也知道这个文件被锁着——`IsActive` 先查 `IsPathLockedByCurrentProcess`，被本进程锁也算 active，然后才去试 flock。可这把锁不携带「是哪个 session 在喂」的信息，同一个文件照样被当成活跃会话，照常开 tailer。
+watcher 也知道这个文件被锁着：`IsActive` 先查 `IsPathLockedByCurrentProcess`，被本进程锁也算 active，然后才去试 flock。可这把锁不携带「是哪个 session 在喂」的信息，同一个文件照样被当成活跃会话，照常开 tailer。
 
 重复的不只是一行 output：section header 画两遍，同一个任务被标两次边界，任务计数翻倍。SSE 的 replay buffer 里存的也是重复后的事件，刷新页面不是「恢复干净状态」，是把重复再过一遍。
 
@@ -44,7 +44,7 @@ session.SetState(SessionStateActive)
 session.markLiveOutput()
 ```
 
-[`StartTailing`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session.go#L434) 与 [`Reactivate`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session.go#L476) 看到这个标记就早退——事件已经由 `BroadcastLogger` 直播了，不用再开一条文件读取。`updateSession` 的 loader 门也跟着加了 `!session.isLiveOutput()`：一个从没被 loader 读过的 live session，不能在 run 结束时被当成「完成了但还没加载」的文件。
+[`StartTailing`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session.go#L434) 与 [`Reactivate`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session.go#L476) 看到这个标记就早退：事件已经由 `BroadcastLogger` 直播了，不用再开一条文件读取。`updateSession` 的 loader 门也跟着加了 `!session.isLiveOutput()`：一个从没被 loader 读过的 live session，不能在 run 结束时被当成「完成了但还没加载」的文件。
 
 按这段改完，run 进行中的重复没有了。
 
@@ -56,7 +56,7 @@ session.markLiveOutput()
 
 > the in-run duplication is gone, but the session still gets the whole run replayed once the run ends.
 
-路径是这样的：run 结束，[`RefreshStates`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session_manager.go#L383) 发现会话不再活跃，状态改成 completed，停掉 tailer，然后清掉 `liveOutput`。但 session 从来没有被标记成 loaded——它的内容不是从文件加载的，是 `BroadcastLogger` 直接推的。`lastOffset` 也还是 0。
+路径是这样的：run 结束，[`RefreshStates`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session_manager.go#L383) 发现会话不再活跃，状态改成 completed，停掉 tailer，然后清掉 `liveOutput`。但 session 从来没有被标记成 loaded：它的内容不是从文件加载的，是 `BroadcastLogger` 直接推的。`lastOffset` 也还是 0。
 
 下一次目录扫描（比如同目录里另一个 `--worktree` run 写了新的进度文件）会再走一遍 `updateSession`。这次 session 不是 live 了，`MarkLoadedIfNot` 返回 true，`lastOffset == 0`，loader 把整个文件读进同一个 session。所有行第二次出现，刷新页面也一样。
 
@@ -109,15 +109,15 @@ merged: live line delivered 1 times, replayed 0 after the run
 
 PR 一共加了七个测试，上表两行各占一个：`TestDashboard_Start_MultiSessionDoesNotDuplicateLiveEvents` 数 live 行到达 SSE 的次数，`TestSessionManager_LiveSessionDoesNotReplayFinishedFile` 看 run 结束后会不会重放。两个盯转发（`Warn`、`LogDiffStats`），剩下三个盯 session：live session 不被 tail、新 run 能接着跑、重跑同一份计划时重新走 tailer。
 
-这七个测试在父版上跑不起来：`markLiveOutput`、`isLiveOutput`、`Warn`、`LogDiffStats` 在父版里都不存在，`go test` 直接编译失败，报了七行未定义方法。要复现得绕开编译——把判定顺序写成不碰新方法的测试，标记那一步用接口断言探一下：父版探不到，走原来的路径；合并版探到了，标记生效。上表那四个数字是这么跑出来的。
+这七个测试在父版上跑不起来：`markLiveOutput`、`isLiveOutput`、`Warn`、`LogDiffStats` 在父版里都不存在，`go test` 直接编译失败，报了七行未定义方法。要复现得绕开编译：把判定顺序写成不碰新方法的测试，标记那一步用接口断言探一下：父版探不到，走原来的路径；合并版探到了，标记生效。上表那四个数字是这么跑出来的。
 
-重放的样子比表格里那一行难看：整个文件从头读进 session，历史里每一行都出现第二次。dashboard 还开着别的 run 时，那些 session 不受影响——问题只出在被两条源同时喂的那一个上。
+重放的样子比表格里那一行难看：整个文件从头读进 session，历史里每一行都出现第二次。dashboard 还开着别的 run 时，那些 session 不受影响：问题只出在被两条源同时喂的那一个上。
 
 ## 那个测试自己骗自己
 
 初版的回归测试用 `Eventually` 等 `SessionStateActive`，看起来合理。实际上 `Dashboard.Start` 自己就把 session 设成了 Active，这个条件立刻为真，等待退化成固定 200ms 的 sleep。discovery 慢一点，测试就会在 watcher 还没跑起来时去数事件，得到 0 而不是 2。
 
-review 指出这一点，改成等 `GetMetadata().StartTime` 非零——只有 discovery 会写这个字段。测试从此等的是「watcher 真的看过这个目录」，而不是「session 刚好处于某个状态」。
+review 指出这一点，改成等 `GetMetadata().StartTime` 非零：只有 discovery 会写这个字段。测试从此等的是「watcher 真的看过这个目录」，而不是「session 刚好处于某个状态」。
 
 等错了条件，父版数到 0 次也会失败，看着像 bug 复现了，其实那一刻什么都没发生。
 

@@ -27,7 +27,7 @@ sha256 = "8d8e46e115ea8ac652c76123c0865e3ff18372aef6f03c22809ceefcea9dec86"
 
 `local artifacts/0123456789abcdef` sits right next to the lockfile. The physical name is a content digest rather than a wheel name, which is why the entry carries `name` as well.
 
-The patch has two layers: first the reader has to see `path`, then comes the question of what the file should be called once it is seen. The second layer only shows up after the first is done — the PR description keeps one line about it: a dropped attempt that changed the reader alone still failed 30 of the 50 new test cases.
+The patch has two layers: first the reader has to see `path`, then comes the question of what the file should be called once it is seen. The second layer only shows up after the first is done; the PR description keeps one line about it: a dropped attempt that changed the reader alone still failed 30 of the 50 new test cases.
 
 ## `path` does not exist in the reader
 
@@ -50,7 +50,7 @@ links = [Link(f["url"]) for f in files if "url" in f]
 
 An empty list, so `PackageFinder.find_best_match` looks up `first==2.0.2` in the configured index. With a network it downloads a package that was already at hand; without one it hangs on DNS.
 
-`path` also needs a base: relative to what. The spec says the directory holding the lockfile, and this read happens before the working directory is switched to the project root — `cwd` cannot build the right path. So `lock.py:112` takes the lockfile's own parent as the root:
+`path` also needs a base: relative to what. The spec says the directory holding the lockfile, and this read happens before the working directory is switched to the project root; `cwd` cannot build the right path. So `lock.py:112` takes the lockfile's own parent as the root:
 
 ```python
 lockfile_root = self.environment.project.lockfile._path.absolute().parent
@@ -60,7 +60,7 @@ hash_item["url"] = lockfile_root.joinpath(artifact["path"]).as_uri()
 
 The space in the directory name is written `%20` in the URI; before taking a name, unearth runs `unquote`, which turns `%20` back into a space, and then takes the last segment.
 
-PDM allows the lockfile in a subdirectory, so the PR's [test](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/tests/models/test_locked_repository.py) parameterises `lock_directory` over `[".", "locks"]` and runs both. Build the location from the project root instead and `local artifacts/...` inside the `locks/` copy points somewhere wrong — and only shows up at the moment the file is opened.
+PDM allows the lockfile in a subdirectory, so the PR's [test](https://github.com/pdm-project/pdm/blob/a4965a8f116dc51d961cdd6b1e0d55aabb0abd2e/tests/models/test_locked_repository.py) parameterises `lock_directory` over `[".", "locks"]` and runs both. Build the location from the project root instead and `local artifacts/...` inside the `locks/` copy points somewhere wrong, and only shows up at the moment the file is opened.
 
 The first comparison covers exactly this stretch:
 
@@ -85,7 +85,7 @@ unearth's `Link.filename` takes the last segment of the URL path. `0123456789abc
 
 sdists have a second gate. unearth picks an unpacker by extension (`BZ2_EXTENSIONS` / `TAR_EXTENSIONS` / `ZIP_EXTENSIONS`), so a gzip-compressed package sitting under the name `wrong.tar.bz2` gets unpacked as bzip2. That is not a corner invented for this article: the PR's tests parameterise `physical_filename` over `["0123456789abcdef", "wrong.tar.bz2"]` and run both. The demo here stops at candidate matching and never reaches unpacking.
 
-`name` is not a new field. The spec has always had it, and the reader always read it — into `hash_item["file"]`, where it only annotated the hash check and never reached `Link`. **Location and name are two dimensions: before the fix only "where to read from" was connected, not "what the thing read out is called".**
+`name` is not a new field. The spec has always had it, and the reader always read it (into `hash_item["file"]`, where it only annotated the hash check and never reached `Link`). **Location and name are two dimensions: before the fix only "where to read from" was connected, not "what the thing read out is called".**
 
 ![Inside one file URI the path segment gives the location and the last sixteen characters are the name Link.filename reads; only after copying under the logical name does the tail match the name field](assets/fig1_two_names.png)
 
@@ -108,7 +108,7 @@ class _LinkWithFilename(Link):
 
 `_find_best_match_link` wraps every item of the hash list in it (`:105`), passing `file` as `filename_override`. From then on `link.filename` is the logical name, while `link.url` and `link.file_path` still point at the physical location.
 
-The trouble is on unearth's side: downloading, deciding whether something is a wheel, and unpacking all still read the URL basename. So `_unpack` (`:487`) gains a step — for a local file with an explicit name whose physical basename differs from the logical one, copy it into the download directory under the logical name first, and let unearth work on the copy:
+The trouble is on unearth's side: downloading, deciding whether something is a wheel, and unpacking all still read the URL basename. So `_unpack` (`:487`) gains a step. For a local file with an explicit name whose physical basename differs from the logical one, copy it into the download directory under the logical name first, and let unearth work on the copy:
 
 ```python
 artifact = Path(download_dir) / link.filename
@@ -135,7 +135,7 @@ if self.filename_override is not None and (
     raise RequirementError(f"Invalid artifact filename: {self.filename_override!r}")
 ```
 
-`../x.whl`, `..\x.whl`, `C:x.whl`, the empty string, `.`, `..` and names containing NUL all fail. The error is raised while candidates are being prepared; `test_read_pylock_rejects_unsafe_artifact_name_before_io` swaps `find_best_match`, `_get_build_cache` and `_unpack` for stubs that raise `AssertionError`, then asserts none of them was called — not a repair after a failed write.
+`../x.whl`, `..\x.whl`, `C:x.whl`, the empty string, `.`, `..` and names containing NUL all fail. The error is raised while candidates are being prepared; `test_read_pylock_rejects_unsafe_artifact_name_before_io` swaps `find_best_match`, `_get_build_cache` and `_unpack` for stubs that raise `AssertionError`, then asserts none of them was called: not a repair after a failed write.
 
 The check covers `name` only. The rules for resolving `path` are unchanged, and neither field gained a "must live inside the project" restriction. The spec does not ask for one, and the patch does not reach for it.
 
@@ -143,7 +143,7 @@ The check covers `name` only. The rules for resolving `path` are unchanged, and 
 
 Only the install path that reads a pylock is affected: `pdm install` and `pdm sync` build a `LockedRepository` while parsing the lockfile, and a candidate's hash list comes from `_read_pylock`. Before the fix `path` did not exist on this path; after it, it is the first choice for a candidate location. PDM's own `pdm.lock`, requirements imports, VCS and directory dependencies do not go through here.
 
-url-only lockfiles behave as before: `filename_override` is `None` and `filename` falls back to the parent class. An entry with neither `path` nor `url` still falls back to the package source, and `path` beating `url` only applies when both are present. A hash mismatch still raises `HashMismatchError`, against the bytes of the copy. The build cache's validation policy is unchanged too — an invariant the PR states outright.
+url-only lockfiles behave as before: `filename_override` is `None` and `filename` falls back to the parent class. An entry with neither `path` nor `url` still falls back to the package source, and `path` beating `url` only applies when both are present. A hash mismatch still raises `HashMismatchError`, against the bytes of the copy. The build cache's validation policy is unchanged too, an invariant the PR states outright.
 
 The PR description also carries a CLI-level verification record (36 scenarios, 198 subprocess steps, including 54 successful installs, 54 hash rejections and 36 exports). The four cases here cover only `LockedRepository` plus `_obtain()`; that set of numbers is not repeated.
 

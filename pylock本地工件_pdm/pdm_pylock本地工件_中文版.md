@@ -27,7 +27,7 @@ sha256 = "8d8e46e115ea8ac652c76123c0865e3ff18372aef6f03c22809ceefcea9dec86"
 
 `local artifacts/0123456789abcdef` 就在锁文件旁边。物理名是内容摘要、不是 wheel 名，所以条目里另写了 `name`。
 
-补丁分两层：先让读取器看见 `path`，再处理「看见之后，这个文件该叫什么」。第二层是第一层修完才露出来的——PR 描述里留了一句：被放弃的「只改读取器」版本，在新加的 50 个用例里仍有 30 个不过。
+补丁分两层：先让读取器看见 `path`，再处理「看见之后，这个文件该叫什么」。第二层是第一层修完才露出来的：PR 描述里留了一句：被放弃的「只改读取器」版本，在新加的 50 个用例里仍有 30 个不过。
 
 ## `path` 在读取函数里不存在
 
@@ -50,7 +50,7 @@ links = [Link(f["url"]) for f in files if "url" in f]
 
 空列表，轮到 `PackageFinder.find_best_match`，按包名版本去配置的索引里找 `first==2.0.2`。有网时下载一份本来就在手边的包，没网时卡在 DNS 上。
 
-`path` 还有一处基准要定：它相对谁。规范说是锁文件所在目录，而读取这一步发生在切换工作目录到项目根之前——靠 `cwd` 拼不出正确位置。`lock.py:112` 因此取锁文件自己的父目录当根：
+`path` 还有一处基准要定：它相对谁。规范说是锁文件所在目录，而读取这一步发生在切换工作目录到项目根之前：靠 `cwd` 拼不出正确位置。`lock.py:112` 因此取锁文件自己的父目录当根：
 
 ```python
 lockfile_root = self.environment.project.lockfile._path.absolute().parent
@@ -108,7 +108,7 @@ class _LinkWithFilename(Link):
 
 `_find_best_match_link` 用它包装哈希列表里的每一项（`:105`），把 `file` 作为 `filename_override` 传进去。`link.filename` 从此是逻辑名，`link.url` 和 `link.file_path` 仍指向物理位置。
 
-麻烦在 unearth 那一侧：下载、判断 wheel、解压，都还会去读 URL 的 basename。所以 `_unpack`（`:487`）里多了一步——本地文件、有显式名、物理 basename 与逻辑名不同，就先按逻辑名复制到下载目录，再让 unearth 处理副本：
+麻烦在 unearth 那一侧：下载、判断 wheel、解压，都还会去读 URL 的 basename。所以 `_unpack`（`:487`）里多了一步：本地文件、有显式名、物理 basename 与逻辑名不同，就先按逻辑名复制到下载目录，再让 unearth 处理副本：
 
 ```python
 artifact = Path(download_dir) / link.filename
@@ -122,7 +122,7 @@ link = dataclasses.replace(link, url=url)
 
 fragment 得手动接回去。PDM 写出的本地 sdist URL 可以带 `#sha256=…&subdirectory=…`，复制出来的新 URL 天然没有它，直接替换会把子目录丢掉。PR 里 `test_read_pylock_named_local_sdist_preserves_fragment` 钉住这个：解包目录要落在 `demo.egg-info`，而 `candidate.link.url` 必须还是原来那条带 fragment 的。
 
-**复制出来的字节就是后面哈希校验的对象**，源文件不动；缓存身份（`link.url`）留在原始 link 上，`dataclasses.replace` 只换这一趟解包用的 URL。失败时也不回退去索引或 URL 下载——本地工件坏了，就该报错。
+**复制出来的字节就是后面哈希校验的对象**，源文件不动；缓存身份（`link.url`）留在原始 link 上，`dataclasses.replace` 只换这一趟解包用的 URL。失败时也不回退去索引或 URL 下载：本地工件坏了，就该报错。
 
 ## 名字开始被信任
 
@@ -135,7 +135,7 @@ if self.filename_override is not None and (
     raise RequirementError(f"Invalid artifact filename: {self.filename_override!r}")
 ```
 
-`../x.whl`、`..\x.whl`、`C:x.whl`、空串、`.`、`..`、含 NUL 的名字都过不去。抛错发生在准备候选的阶段；`test_read_pylock_rejects_unsafe_artifact_name_before_io` 把 `find_best_match`、`_get_build_cache`、`_unpack` 三处都换成会抛 `AssertionError` 的桩，然后断言它们一个都没被调用——不是等写文件失败了再补救。
+`../x.whl`、`..\x.whl`、`C:x.whl`、空串、`.`、`..`、含 NUL 的名字都过不去。抛错发生在准备候选的阶段；`test_read_pylock_rejects_unsafe_artifact_name_before_io` 把 `find_best_match`、`_get_build_cache`、`_unpack` 三处都换成会抛 `AssertionError` 的桩，然后断言它们一个都没被调用：不是等写文件失败了再补救。
 
 这条校验只管 `name`。`path` 的解析规则没改，两者也没加「必须位于项目里」的限制。规范没这样要求，补丁没往那里扩。
 

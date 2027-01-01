@@ -8,7 +8,7 @@ This is not a package that changed its name. They are two projects in the same Z
 
 This is the third patch on the same export path in the last week of October. The first was [PDM #3954](https://github.com/pdm-project/pdm/pull/3954), opened on October 24 and merged early on the 25th, covering the entry: whether `#subdirectory=...` in an archive URL makes it into the requirement. The second was #3956, opened on the 25th and merged early on the 27th, covering the read side: the archive hash in a lock file must not be dropped when the file is opened again. The previous post, [The Hashes Are in pylock.toml. Why Does PDM Say They Aren’t?](../锁文件哈希_pdm/PDM_Archive_Hashes_Roundtrip_EN.md), is about that one.
 
-The third is [PDM #3964](https://github.com/pdm-project/pdm/pull/3964). Opened on the 28th, approved at 12:04:27 on the 29th, merged at 12:04:38 — eleven seconds apart. Two lines of production code. To see why those two lines cannot be skipped, you have to line up the already-fixed entry, one successful export, and the fresh read after that export, in the order they happened. (Dates are UTC as recorded by GitHub.)
+The third is [PDM #3964](https://github.com/pdm-project/pdm/pull/3964). Opened on the 28th, approved at 12:04:27 on the 29th, merged at 12:04:38: eleven seconds apart. Two lines of production code. To see why those two lines cannot be skipped, you have to line up the already-fixed entry, one successful export, and the fresh read after that export, in the order they happened. (Dates are UTC as recorded by GitHub.)
 
 ## 1. This station was repaired only days ago
 
@@ -54,7 +54,7 @@ sha256 = "…"
 
 The name is there, the file is there, the hash is there. Nothing says where in the ZIP `child` lives.
 
-The requirement in memory carried `subdirectory` all along. But the [pylock writer at the parent commit](https://github.com/pdm-project/pdm/blob/7aaeb992092d827dee173e60e82cfffa0a5b9676/src/pdm/formats/pylock.py#L33-L69) only wrote the download URL, the optional path and the hashes in its archive branch — this separate attribute never went out.
+The requirement in memory carried `subdirectory` all along. But the [pylock writer at the parent commit](https://github.com/pdm-project/pdm/blob/7aaeb992092d827dee173e60e82cfffa0a5b9676/src/pdm/formats/pylock.py#L33-L69) only wrote the download URL, the optional path and the hashes in its archive branch; this separate attribute never went out.
 
 That is also where the tempting wrong turn sits: the fragment really is gone from the URL, so the most direct fix looks like keeping `#subdirectory=...`.
 
@@ -66,7 +66,7 @@ But [`get_full_url()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c
 
 The previous post’s problem was that the hashes in the file were not restored on read. Both versions examined here already contain that read fix: the hash is fully preserved, and the subdirectory can still disappear.
 
-That is why these PRs cannot each tell their own story — they connect different stations along one route.
+That is why these PRs cannot each tell their own story: they connect different stations along one route.
 
 | Fix | Which segment it connects | What it cannot stand in for |
 |---|---|---|
@@ -80,7 +80,7 @@ The relationship is stated in [#3964’s own description](https://github.com/pdm
 
 Neither of the first two wrote this field in the pylock converter. It is not one patch that repeatedly failed; it is the same information in another representation, and every station needs someone to catch it.
 
-A single ZIP can easily contain several `pyproject.toml`. Pick parent, pick child, pick decoy — the archive bytes can be identical. SHA-256 only confirms that the file is still this archive; it cannot supply the choice of which directory to enter.
+A single ZIP can easily contain several `pyproject.toml`. Pick parent, pick child, pick decoy; the archive bytes can be identical. SHA-256 only confirms that the file is still this archive; it cannot supply the choice of which directory to enter.
 
 ![Three projects inside one bundle.zip: without a selector the archive record re-unpacks at the root, with subdirectory it lands in src/a&b](assets/fig1_archive_selection.png)
 
@@ -112,7 +112,7 @@ The package name needs no change. The hash needs no recomputation, and the downl
 
 The [pylock reader](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/repositories/lock.py#L141-L148) already reads `archive.subdirectory` and hands it back to the requirement. The reader understands the field; the writer simply never wrote it.
 
-After that, [`as_file_link()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/requirements.py#L372-L379) puts the subdirectory back into the install link; [`_unpack()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/candidates.py#L468-L491) hands it to the unpacker to choose a directory; and [`prepare_metadata()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/candidates.py#L511-L524) reads the project metadata from the path actually selected. That explains the impossible-looking combination from the opening: the record says child, the metadata comes from parent. The name comes from the lock file; the metadata comes from the directory opened later — they are not the same fact from the same read.
+After that, [`as_file_link()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/requirements.py#L372-L379) puts the subdirectory back into the install link; [`_unpack()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/candidates.py#L468-L491) hands it to the unpacker to choose a directory; and [`prepare_metadata()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/candidates.py#L511-L524) reads the project metadata from the path actually selected. That explains the impossible-looking combination from the opening: the record says child, the metadata comes from parent. The name comes from the lock file; the metadata comes from the directory opened later: they are not the same fact from the same read.
 
 ## 5. A fresh read, and who it opens
 
@@ -122,7 +122,7 @@ Starting from one local ZIP, two complete PDM source trees each run requirements
 
 This calls the real importer, converter and reader directly, skipping the dependency resolution of a full add command; names like `parent-dep` are only metadata observations and are never downloaded or installed. There are two kinds of input, URL and local path: the URL case serves the same ZIP bytes from an in-process transport without touching the public network, and creating a network socket is forbidden for the duration.
 
-Both kinds run three cases each — no directory, an ordinary directory, a directory containing `&` — for 12 fresh metadata reads across the two versions, plus one decoy control on each side. URL and path results agree and are shown together; the full output and environment are in the [project README](subdirectory_demo/README.md).
+Both kinds run three cases each (no directory, an ordinary directory, a directory containing `&`) for 12 fresh metadata reads across the two versions, plus one decoy control on each side. URL and path results agree and are shown together; the full output and environment are in the [project README](subdirectory_demo/README.md).
 
 | Requested subdirectory | Project prepared before the fix | Project prepared after the fix |
 |---|---|---|
@@ -136,7 +136,7 @@ The upstream [regression test merged with the fix](https://github.com/pdm-projec
 
 ## 6. Six days, three stations, and the last one
 
-From October 24 to the 29th, three patches went onto this route: the entry, the hash on the read side, the directory on the write side. None of them is large — this one is two lines — and what is large is the segment each of them covers on one chain.
+From October 24 to the 29th, three patches went onto this route: the entry, the hash on the read side, the directory on the write side. None of them is large (this one is two lines), and what is large is the segment each of them covers on one chain.
 
 Looking only at the two-line patch is the easiest way to compress away the most valuable parts on either side of it: the entry had been fixed, the hash had been fixed, and the export could still succeed at dropping another piece of information. Each station looks fine on its own, and only when the archive is opened again does it turn out not to be the project that was chosen.
 

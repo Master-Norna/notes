@@ -1,12 +1,12 @@
 # A 4 MB TIFF, and pypdf counts it as 1 MB
 
-A 1000×1000 32-bit TIFF is 4,000,134 bytes on disk. pypdf 7.0.0 opens it, records the footprint as 1,000,000 and lets it through — Pillow then allocates 4,000,000.
+A 1000×1000 32-bit TIFF is 4,000,134 bytes on disk. pypdf 7.0.0 opens it, records the footprint as 1,000,000 and lets it through; Pillow then allocates 4,000,000.
 
 Same tree, a 1000×1000 16-bit grayscale PNG. It is 2,019 bytes on disk and gets recorded as 4,000,000. Lower the limit to 3,000,000 and the two results swap places: the 4 MB file goes through, the 2 KB file is turned away.
 
 The small one rejected, the large one admitted. Both ends are the same multiplication, done wrong.
 
-The fix is [GHSA-fhff-j4m8-439h](https://github.com/py-pdf/pypdf/security/advisories/GHSA-fhff-j4m8-439h), affecting `< 7.0.1`, fixed in `>= 7.0.1`. The [7.0.1 release](https://github.com/py-pdf/pypdf/releases/tag/7.0.1) of 2026-11-10 lists exactly one item under Security, and this is it. The title ends with `(Follow-up)` — it follows up the [advisory from four days earlier](https://github.com/py-pdf/pypdf/security/advisories/GHSA-rfv5-695j-j993). The same release's What's new also carries one performance improvement and four bug fixes, none of which touch the image buffer size check.
+The fix is [GHSA-fhff-j4m8-439h](https://github.com/py-pdf/pypdf/security/advisories/GHSA-fhff-j4m8-439h), affecting `< 7.0.1`, fixed in `>= 7.0.1`. The [7.0.1 release](https://github.com/py-pdf/pypdf/releases/tag/7.0.1) of 2026-11-10 lists exactly one item under Security, and this is it. The title ends with `(Follow-up)`: it follows up the [advisory from four days earlier](https://github.com/py-pdf/pypdf/security/advisories/GHSA-rfv5-695j-j993). The same release's What's new also carries one performance improvement and four bug fixes, none of which touch the image buffer size check.
 
 ![The 7.0.1 release notes on GitHub: one item under Security (Determine image buffer sizes using the actual bytes per pixel #4374 by @Master-Norna), one performance improvement, four bug fixes](assets/release-7.0.1.png)
 
@@ -16,8 +16,8 @@ The 7.0.0 advisory is GHSA-rfv5-695j-j993, affecting `< 7.0.0`, fixed by [#4361]
 
 #4361 pushed the check out to three more entry points: `_create_image_from_buffer()`, `_convert_image()`, `_merge_image()`. An image opened from a container takes whatever mode Pillow's decoder hands it, and that can be `I`, `F`, `I;16`. With the check standing there, errors that used to be out of reach came into reach.
 
-- `I` and `F`: name 1, actual 4 — the limit is multiplied by four;
-- the `I;16` family: name 4 or 5, actual 2 — the limit is cut by more than half.
+- `I` and `F`: name 1, actual 4 (the limit is multiplied by four);
+- the `I;16` family: name 4 or 5, actual 2 (the limit is cut by more than half).
 
 #4361 merged at 10:30 on 6 November, 7.0.0 shipped at 12:09, that advisory went up at 12:13. #4374 merged at 11:15 on 10 November, 7.0.1 shipped at 11:47, the follow-up at 11:48. In between: 3 days, 23 hours, 37 minutes.
 
@@ -69,7 +69,7 @@ The default is `Configuration.image_maximum_buffer_size = 75_000_000`. Draw the 
 
 The `RGB` row deserves a pause: 25,000,000 × 3 is exactly 75,000,000, the check is a strict greater-than, so it balances on the line and is admitted, with 100,000,000 actually allocated. **A 25% underestimate is enough to turn a rejection into an admission.**
 
-Step up one size: an 8000×8000 `I` image, 64,000,000 pixels. The parent records 64,000,000 — under 75,000,000, admitted. Pillow allocates 256,589,824, which is 3.4× the limit.
+Step up one size: an 8000×8000 `I` image, 64,000,000 pixels. The parent records 64,000,000 (under 75,000,000, admitted). Pillow allocates 256,589,824, which is 3.4× the limit.
 
 How many bytes Pillow gives a pixel is not only a question of reading source. Start one process per mode and read private memory before and after `Image.new(mode, (8000, 8000))`:
 
@@ -91,7 +91,7 @@ Three real files, end to end, with the limit lowered to 3,000,000 so that small 
 
 `_create_image_from_buffer()` has six call sites, all of them in `_xobj_to_image()` and `_handle_jpx()`: JPEG2000 under `/JPXDecode`, TIFF/PNG probing under `/LZWDecode` and `/ASCII85Decode`, JPEG under `/DCTDecode`, TIFF under `/CCITTFaxDecode`, PNG/PPM under `/JBIG2Decode`, and one generic branch with `formats=None`. 16-bit grayscale TIFF/PNG and 32-bit TIFF sit on several of those branches; `I` and `F` can arrive in a 32-bit TIFF inside an ASCII85 or LZW stream, and `RGB` needs no special container at all.
 
-The overestimate half is not just "one more image rejected". 16-bit grayscale TIFF/PNG is how scans and medical images are usually stored. A 20 Mpx image takes 40 MB, gets counted as 80 MB at four bytes a pixel, and stays outside a 75 MB limit. After the fix that size opens normally, and a 16 Mpx `YCbCr` comes back from false rejection to admission — its name is five characters long and it only takes four bytes.
+The overestimate half is not just "one more image rejected". 16-bit grayscale TIFF/PNG is how scans and medical images are usually stored. A 20 Mpx image takes 40 MB, gets counted as 80 MB at four bytes a pixel, and stays outside a 75 MB limit. After the fix that size opens normally, and a 16 Mpx `YCbCr` comes back from false rejection to admission: its name is five characters long and it only takes four bytes.
 
 ## The first patch copied name lengths into a table
 
@@ -121,7 +121,7 @@ if bands > 1:
 return _SINGLE_BAND_BYTES_PER_PIXEL.get(mode, 4)
 ```
 
-Pillow's `ImagingNewPrologueSubtype()` ([`src/libImaging/Storage.c`](https://github.com/python-pillow/Pillow/blob/8.0.0/src/libImaging/Storage.c#L127-L131)) sets `pixelsize = 4` for every mode with two or more bands — `RGB`, `YCbCr`, `LAB`, `HSV`, `LA`, `La`, `PA` alike. That line has not changed between Pillow 8.0.0 and 12.3.0, and `getmodebands()` has been there since 8.0.0. **For multiple bands, ask Pillow how many bands there are; only single bands need a table** — `1`/`L`/`P` are 1, the `I;16` family 2, `I`/`F` 4. Nine rows.
+Pillow's `ImagingNewPrologueSubtype()` ([`src/libImaging/Storage.c`](https://github.com/python-pillow/Pillow/blob/8.0.0/src/libImaging/Storage.c#L127-L131)) sets `pixelsize = 4` for every mode with two or more bands: `RGB`, `YCbCr`, `LAB`, `HSV`, `LA`, `La`, `PA` alike. That line has not changed between Pillow 8.0.0 and 12.3.0, and `getmodebands()` has been there since 8.0.0. **For multiple bands, ask Pillow how many bands there are; only single bands need a table**: `1`/`L`/`P` are 1, the `I;16` family 2, `I`/`F` 4. Nine rows.
 
 Single bands cannot be handed to Pillow either: `Image.getmodetype()` answers `L` for `1`, `L`, `P` and the entire 16-bit family, so it cannot tell the one byte of `1`/`L`/`P` from the two bytes of `I;16`. The nine-key table is the only stable way on this path.
 
@@ -129,13 +129,13 @@ Unknown modes keep the `len(mode)` fallback because the empty mode still lands h
 
 That fallback is pinned by a test: `test_validate_image_size__unknown_mode_is_not_rejected` asserts that an empty mode returns `(100, 0)`, that required is 0, that the limit is never reached, and that the data goes on to raise Pillow's own `ValueError`.
 
-The new `test_get_allocated_bytes_per_pixel__matches_pillow` hard-codes the expected value for all 20 modes and asserts `set(expected) == set(Image.MODES)`. If Pillow adds a mode, that line goes red instead of the mode quietly falling into "unknown, four bytes". Three further groups — `test_validate_image_size__four_byte_modes`, `__16_bit_modes`, `__padded_modes` — cover the three kinds of error, plus end-to-end cases that push two real files through `_create_image_from_buffer()`.
+The new `test_get_allocated_bytes_per_pixel__matches_pillow` hard-codes the expected value for all 20 modes and asserts `set(expected) == set(Image.MODES)`. If Pillow adds a mode, that line goes red instead of the mode quietly falling into "unknown, four bytes". Three further groups (`test_validate_image_size__four_byte_modes`, `__16_bit_modes`, `__padded_modes`) cover the three kinds of error, plus end-to-end cases that push two real files through `_create_image_from_buffer()`.
 
 Three older tests had the underestimate baked into their expectations and moved with it: `test_create_image_from_bytes__limit[RGB]` goes from 24,000,000,000 to 32,000,000,000 bytes, alongside `test_xobj_to_image__jpx_size_limit` and `test_merge_image`.
 
 ## The expansion factor cannot follow along
 
-`_create_image_from_bytes()` used to hold `k = required_byte_count / data_length`, scaling up raw data that came up short. `required_byte_count` now means "bytes Pillow will allocate" rather than "raw sample count", so dividing by it is wrong. The final version writes back an explicit [`raw_byte_count = pixel_count * len(mode)`](https://github.com/py-pdf/pypdf/blob/1cd993b984e7cbbb0cd5f9b23800b7d06b7ec6ee/pypdf/generic/_image_xobject.py#L273-L279) — here `len(mode)` is right, because the only modes that reach this function are `1`, `L`, `P`, `RGB`, `RGBA`, `CMYK`, and for those the name length is the sample count.
+`_create_image_from_bytes()` used to hold `k = required_byte_count / data_length`, scaling up raw data that came up short. `required_byte_count` now means "bytes Pillow will allocate" rather than "raw sample count", so dividing by it is wrong. The final version writes back an explicit [`raw_byte_count = pixel_count * len(mode)`](https://github.com/py-pdf/pypdf/blob/1cd993b984e7cbbb0cd5f9b23800b7d06b7ec6ee/pypdf/generic/_image_xobject.py#L273-L279): here `len(mode)` is right, because the only modes that reach this function are `1`, `L`, `P`, `RGB`, `RGBA`, `CMYK`, and for those the name length is the sample count.
 
 `test_create_image_from_bytes__samples_are_expanded_per_band` pins that `k` did not move: a 2×2 `RGB` image given 4 bytes expands to 12, first pixel `(1, 1, 1)`.
 
@@ -149,7 +149,7 @@ pip install -U "pypdf>=7.0.1"
 
 The workaround it gives is to apply #4374's change directly.
 
-Before #4361, `_validate_image_size()` was called only from `_create_image_from_bytes()`, and of the five modes that path can reach, four have a name as long as their pixel is wide; only `RGB` is 25% short. The 4× on `I`/`F` only became reachable once the check spread to the buffer entry points — which is why it holds for exactly these 3 days and 23 hours.
+Before #4361, `_validate_image_size()` was called only from `_create_image_from_bytes()`, and of the five modes that path can reach, four have a name as long as their pixel is wide; only `RGB` is 25% short. The 4× on `I`/`F` only became reachable once the check spread to the buffer entry points, which is why it holds for exactly these 3 days and 23 hours.
 
 ## Reproducing
 

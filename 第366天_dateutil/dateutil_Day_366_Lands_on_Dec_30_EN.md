@@ -13,7 +13,7 @@ datetime.date(2000, 12, 30)
 datetime.date(2000, 12, 30)   # before dateutil 4.0.0
 ```
 
-The extra day of the leap year never reaches the calendar. Day 366 is the legal maximum of `yearday` — one more, `relativedelta(yearday=367)`, raises `ValueError` — yet it gives the same date as the day before.
+The extra day of the leap year never reaches the calendar. Day 366 is the legal maximum of `yearday` (one more, `relativedelta(yearday=367)`, raises `ValueError`), yet it gives the same date as the day before.
 
 That is the one spot I changed in [dateutil #1583](https://github.com/dateutil/dateutil/pull/1583). The patch tightens a condition from `yearday > 59` to `59 < yearday < 366`, plus ten lines of tests. To see why it had to change this way, start with what `relativedelta(yearday=366)` actually stores.
 
@@ -81,7 +81,7 @@ with self.assertRaises(ValueError):
     relativedelta(yearday=367)
 ```
 
-**The success path at the legal limit, 366, has no case; 367, one past it, has one.** This is not to say the tests were careless — 260 covers leap and common years at once and checks the direction of the compensation; only the 366 cell was left empty.
+**The success path at the legal limit, 366, has no case; 367, one past it, has one.** This is not to say the tests were careless: 260 covers leap and common years at once and checks the direction of the compensation; only the 366 cell was left empty.
 
 In a common year 366 even looks right:
 
@@ -104,7 +104,7 @@ The fix tightens the compensation by one day:
 
 The merged version also leaves four lines of comment spelling the chain out: day numbers past February are converted on a common-year basis, `leapdays=-1` moves them back to February 29 in a leap year; day 366 becomes December 32, already clamped to December 31, and must not be moved again.
 
-366 no longer sets `leapdays`. Common-year behaviour is unchanged (it never applied), the 59/60 boundary is unchanged, 365 and below are unchanged; the change lands on exactly one cell — day 366 of a leap year. Which version you have is one line away: `relativedelta(yearday=366).leapdays` is -1 before the fix and 0 in 4.0.0.
+366 no longer sets `leapdays`. Common-year behaviour is unchanged (it never applied), the 59/60 boundary is unchanged, 365 and below are unchanged; the change lands on exactly one cell: day 366 of a leap year. Which version you have is one line away: `relativedelta(yearday=366).leapdays` is -1 before the fix and 0 in 4.0.0.
 
 Why not reorder `__add__`, applying `leapdays` before the clamp? Judging from the code structure (this is an inference), `leapdays` is a public `relativedelta` argument; a user can pass it explicitly and combine it freely with something like `day=32`. Merging the two steps into one would change the meaning of every explicit combination. The constructor condition only affects the `leapdays` derived from `yearday`, the smallest surface.
 
@@ -120,7 +120,7 @@ def test_yearday_is_ordinal_day(year):
     ]
 ```
 
-1900 is a common century year, 2000 a leap century year, 2001 common, 2024 leap; the `range` upper bound follows `calendar.isleap`, stopping at 365 in common years and running to 366 in leap years. The assertion is not "366 is December 31" but "every day number is its ordinal day" — the whole table is pinned, and 366 is one cell in it.
+1900 is a common century year, 2000 a leap century year, 2001 common, 2024 leap; the `range` upper bound follows `calendar.isleap`, stopping at 365 in common years and running to 366 in leap years. The assertion is not "366 is December 31" but "every day number is its ordinal day": the whole table is pinned, and 366 is one cell in it.
 
 ## 146,097 dates
 
@@ -139,7 +139,7 @@ In review, [Wkhanex independently ran the same range](https://github.com/dateuti
 
 > I checked every valid `yearday` for every year 2000–2399 (146,097 date cases) against `date(year, 1, 1) + timedelta(days=ordinal - 1)`. All matched, including day 366 in every leap year and the day-59/day-60 boundary. I used Python 3.12.14 against commit `2a14487`.
 
-He tested the fixed version; the two numbers agree, computed separately. He also called out the 59/60 boundary, where `leapdays` starts to apply — the fix does not touch it.
+He tested the fixed version; the two numbers agree, computed separately. He also called out the 59/60 boundary, where `leapdays` starts to apply; the fix does not touch it.
 
 A little over two hours after the merge, dateutil 4.0.0 was released (2026-11-01). [Line 38 of `NEWS`](https://github.com/dateutil/dateutil/blob/4.0.0/NEWS#L38-L40) reads:
 
@@ -168,10 +168,10 @@ Walking a whole year through `yearday` is where that cell shows. On 2.9.0.post0 
 (366, 2, False)
 ```
 
-Across 366 dates December 30 appears twice and December 31 is missing. An index keyed by "day of year" slips from that day on; a common year is right (day 366 of 1999 gives December 31) — only leap years hit it, once every four.
+Across 366 dates December 30 appears twice and December 31 is missing. An index keyed by "day of year" slips from that day on; a common year is right (day 366 of 1999 gives December 31); only leap years hit it, once every four.
 
 `yearday` exists to turn "year + day number" into a date; both `strptime`'s `%j` and `time.struct_time`'s `tm_yday` carry that number. Going through `relativedelta` for the conversion is off by one on the last cell of every leap year before 4.0.0.
 
-The fix ships in 4.0.0 (2026-11-01). It requires Python 3.11 or later and no longer depends on `six`; projects still on 3.10 cannot move to it. Where you cannot upgrade, `first + timedelta(days=n - 1)` computes the same thing — that path is right in both versions.
+The fix ships in 4.0.0 (2026-11-01). It requires Python 3.11 or later and no longer depends on `six`; projects still on 3.10 cannot move to it. Where you cannot upgrade, `first + timedelta(days=n - 1)` computes the same thing; that path is right in both versions.
 
 Upstream: `dateutil/dateutil`, [#1583](https://github.com/dateutil/dateutil/pull/1583), parent commit [5391455e](https://github.com/dateutil/dateutil/commit/5391455e7c7839e300b63649041806fb5219432e), merge commit [d23ff760](https://github.com/dateutil/dateutil/commit/d23ff760f8448b51579016d96f39590018445724).

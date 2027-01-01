@@ -11,7 +11,7 @@ $ echo $?
 
 `Cargo.lock` 原来 1817 字节（这个项目有 7 个包），现在 13633 字节。打开一看，是一份 CycloneDX JSON：`$schema`、`bomFormat`、`components`。原来的 `[[package]]` 列表没了。
 
-`skylos sbom` 是依赖清单导出命令：读项目里的锁文件与清单，写一份 CycloneDX 或 SPDX JSON。`-o` 指定输出路径，`-` 表示写到标准输出。输出可以是一个新文件，也可以是项目里已经存在的文件——包括它刚读过的依赖文件。skylos 是代码扫描工具，`sbom` 是它的依赖清单子命令，默认离线运行。
+`skylos sbom` 是依赖清单导出命令：读项目里的锁文件与清单，写一份 CycloneDX 或 SPDX JSON。`-o` 指定输出路径，`-` 表示写到标准输出。输出可以是一个新文件，也可以是项目里已经存在的文件：包括它刚读过的依赖文件。skylos 是代码扫描工具，`sbom` 是它的依赖清单子命令，默认离线运行。
 
 `Cargo.lock` 被覆盖后，`cargo build` 会按 `Cargo.toml` 重新解析，生成一份新的锁文件，版本可能和原来锁定的不同。如果锁文件在版本库里，`git diff` 会显示整份被替换。清单更重：`Cargo.toml` 里的 `serde = "1"`、`pom.xml` 里的 `<dependency>`、`setup.py` 里的 `install_requires` 是人写的，没有命令能把它们从一份 SBOM 变回来。
 
@@ -92,7 +92,7 @@ PASS parent overwrites 13/24 inputs, merged 0/24; extras and byte checks pass
 
 ## 真项目上再跑一遍
 
-上面的表是摘出来的守卫，不是完整 CLI。再用真项目跑一遍：`cargo generate-lockfile` 生成 7 个包、1817 字节的锁文件；skylos 从仓库的父提交 `b529347` 装（`pip install --no-deps --force-reinstall` 快照）。选父提交而不是 PyPI，是因为 5.4.0 的收集器对这份 Cargo 项目读出 0 个包，看不到「读到了依赖又被覆盖」的完整后果。
+上面的表是摘出来的守卫，不是完整 CLI。再用真项目跑一遍：`cargo generate-lockfile` 生成 7 个包、1817 字节的锁文件；skylos 从仓库的父提交 `b529347` 装（`pip install --no-deps --force-reinstall` 快照）。选父提交不选 PyPI，是因为 5.4.0 的收集器对这份 Cargo 项目读出 0 个包，看不到「读到了依赖又被覆盖」的完整后果。
 
 ```console
 $ skylos sbom . -o Cargo.lock
@@ -120,7 +120,7 @@ $ echo $?
 | 合并提交 `7eff6a5` | 拒绝 | 2 | 1817 B → 1817 B |
 | PyPI 5.4.0 | 写入 0 个包 | 0 | 1817 B → 3270 B |
 
-第三行值得单独说：5.4.0 也覆盖，但那份 SBOM 里没有 Cargo 的包——收集器对这份 Cargo 项目返回 0 个包，还打了一条 `SBOM incomplete` 警告。**覆盖与「读到了什么」是两件事**：守卫在收集之前运行，收集器读没读到，都不影响它把文件写掉。
+第三行值得单独说：5.4.0 也覆盖，但那份 SBOM 里没有 Cargo 的包：收集器对这份 Cargo 项目返回 0 个包，还打了一条 `SBOM incomplete` 警告。**覆盖与「读到了什么」是两件事**：守卫在收集之前运行，收集器读没读到，都不影响它把文件写掉。
 
 ## 为什么是加名单
 
@@ -128,7 +128,7 @@ $ echo $?
 
 另一个做法是「输出文件已存在就拒绝」。这太宽：SBOM 本来就经常覆盖上一份，`-o sbom.json` 跑第二次不该失败。
 
-所以守卫用了静态名单：成本低，与收集器的支持清单对齐。代价是两份清单要同步——这次的 bug 就是同步漏了。修法是把 13 个名字补进集合，没有改判断方式。生产改动 13 行，测试新增 28 行、改写 3 行。
+所以守卫用了静态名单：成本低，与收集器的支持清单对齐。代价是两份清单要同步：这次的 bug 就是同步漏了。修法是把 13 个名字补进集合，没有改判断方式。生产改动 13 行，测试新增 28 行、改写 3 行。
 
 静态名单认识的是「约定俗成的文件名」，不认识「被另一个文件引用的文件名」。维护者在 review 里点明了这一支：
 
@@ -154,7 +154,7 @@ PR 自述的测试结果也能看出覆盖面的变化：这组回归用例是 1
 
 这 13 个名字横跨 Bun、Cargo、Composer、RubyGems、Pub、Gradle、NuGet、Maven、setuptools 九个生态。项目里用其中任何一个的依赖文件，CI 里又跑 SBOM 的，都可能撞上。
 
-- **Rust**：`Cargo.lock` 在版本库里，覆盖后 `git diff` 是整份文件，但 `cargo build` 照样能过——它会按 `Cargo.toml` 重新解析，版本未必和原来锁定的相同。评审时这一整片 diff 很容易被当成「锁文件更新」划过去，代价是构建结果换了依赖图。
+- **Rust**：`Cargo.lock` 在版本库里，覆盖后 `git diff` 是整份文件，但 `cargo build` 照样能过：它会按 `Cargo.toml` 重新解析，版本未必和原来锁定的相同。评审时这一整片 diff 很容易被当成「锁文件更新」划过去，代价是构建结果换了依赖图。
 - **PHP / Dart / Java / .NET**：`composer.lock`、`composer.json`、`pubspec.lock`、`pubspec.yaml`、`gradle.lockfile`、`packages.lock.json`、`pom.xml`。这些名字长得都像一个普通输出文件名，`$OUT` 拼到它们上面几乎没有摩擦。
 - **Python 打包**：`setup.py`、`setup.cfg` 是人手写的，覆盖之后没有任何命令能从 SBOM 反推回 `install_requires`；只能从版本库恢复，没提交过就真的没了。
 
@@ -174,7 +174,7 @@ $ python -c "import inspect, skylos.commands.sbom_cmd as m; print('cargo.lock' i
 skylos sbom . -o Cargo.lock; echo "exit=$LASTEXITCODE"
 ```
 
-`exit=2`、文件字节不变，就是修好的版本；`exit=0`、文件变成 JSON，就是踩到了。跑完别忘把锁文件恢复——重建之后版本可能和原来锁定的不同，`git diff` 会告诉你。
+`exit=2`、文件字节不变，就是修好的版本；`exit=0`、文件变成 JSON，就是踩到了。跑完别忘把锁文件恢复：重建之后版本可能和原来锁定的不同，`git diff` 会告诉你。
 
 CI 里常见 `-o "$OUT"`，`$OUT` 由环境变量或矩阵参数拼出来。只要某个组合落到上面那 24 个名字之一，5.4.0 及以前就会把依赖文件写成 SBOM；矩阵里铺开的生态越多，越容易撞上。
 

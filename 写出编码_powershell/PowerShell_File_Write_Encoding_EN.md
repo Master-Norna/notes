@@ -20,7 +20,7 @@ Run these forms under both versions and read the head of the file:
 
 `>` and `Out-File` are the same thing in 5.1: redirection is sugar for [Out-File](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/out-file), whose default encoding is `Unicode`, that is, UTF-16LE with a BOM. The UTF-8 row carries a BOM because 5.1's `-Encoding utf8` means "UTF-8 with a BOM" and offers nothing else; [about_Character_Encoding](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_character_encoding) says any Unicode encoding in Windows PowerShell carries a BOM, while 6 and up default to `utf8NoBOM`.
 
-`Set-Content` keeps a different ledger: default `Default`, which lands on the system ANSI code page. `Get-Content` is its pair and also defaults to `Default` — look for a BOM first, and with no BOM decode as ANSI. This machine is 936, so `中` is written `d6 d0` and `文` is written `ce c4`. On a 1252 machine the same string through that encoder is `3f 3f` — two question marks, and `Set-Content` reports nothing, it just cannot write it.
+`Set-Content` keeps a different ledger: default `Default`, which lands on the system ANSI code page. `Get-Content` is its pair and also defaults to `Default`: look for a BOM first, and with no BOM decode as ANSI. This machine is 936, so `中` is written `d6 d0` and `文` is written `ce c4`. On a 1252 machine the same string through that encoder is `3f 3f` (two question marks), and `Set-Content` reports nothing, it just cannot write it.
 
 ## `Export-Csv`'s ASCII is not an encoding, it is dropped characters
 
@@ -30,17 +30,17 @@ Run these forms under both versions and read the head of the file:
 "name"\r\n"??"\r\n
 ```
 
-The two question marks stand for the two characters, bytes `3f 3f`. This is not "the encoding was off, convert it and move on" — the substitution happens at write time, and the Chinese is no longer anywhere in the file to recover. The same line in 7 is 18 bytes, with `"中文"` intact.
+The two question marks stand for the two characters, bytes `3f 3f`. This is not "the encoding was off, convert it and move on": the substitution happens at write time, and the Chinese is no longer anywhere in the file to recover. The same line in 7 is 18 bytes, with `"中文"` intact.
 
 `ConvertTo-Json` makes the point better: it only turns the object into a string, and the encoding on disk is decided by whatever command follows the pipe. The same JSON through `Set-Content` is GBK, 27 bytes; through `Out-File` it is UTF-16LE, 52 bytes. Same filename, same content, and the byte count nearly doubles.
 
 ## 7 changed the defaults to UTF-8 without a BOM
 
-PowerShell 7 unified the defaults above into `utf8NoBOM`, and `-Encoding utf8` no longer adds a BOM. A BOM now takes an explicit `utf8BOM`, and that value does not exist in 5.1 — 5.1's set holds only `unknown,string,unicode,bigendianunicode,utf8,utf7,utf32,ascii,default,oem`, and `utf8BOM` is rejected outright by parameter validation.
+PowerShell 7 unified the defaults above into `utf8NoBOM`, and `-Encoding utf8` no longer adds a BOM. A BOM now takes an explicit `utf8BOM`, and that value does not exist in 5.1: 5.1's set holds only `unknown,string,unicode,bigendianunicode,utf8,utf7,utf32,ascii,default,oem`, and `utf8BOM` is rejected outright by parameter validation.
 
 This is not "7 is more correct"; the two sides disagree. The same `.ps1` run under both versions writes files with different bytes; move a script maintained only on 5.1 to 7, and downstream readers that relied on the BOM (older Excel, some Windows tools) start reading UTF-8 as ANSI.
 
-To settle which set of defaults you are holding, run `$PSVersionTable.PSVersion.Major`: 6 and above is UTF-8 without a BOM, 5.1 is not. When old and new shells coexist on the machine, pin this down before you touch anything — cheaper than guessing with a hex dump afterwards.
+To settle which set of defaults you are holding, run `$PSVersionTable.PSVersion.Major`: 6 and above is UTF-8 without a BOM, 5.1 is not. When old and new shells coexist on the machine, pin this down before you touch anything, cheaper than guessing with a hex dump afterwards.
 
 ## Code page, file and pipeline are three separate ledgers
 
@@ -73,11 +73,11 @@ export.csv        utf-8   OK text='"name"\r\n"??"\r\n'
 append.txt        utf-8   '\ufeff中文\r\n中文\r\n'
 ```
 
-`utf-8` and `utf-8-sig` both fail on the first two: `utf-8-sig` only strips a BOM at the front, it cannot handle UTF-16 and it cannot handle GBK. `json.load` with `utf-16` on the GBK file reports `truncated data` — the character count it decodes does not add up.
+`utf-8` and `utf-8-sig` both fail on the first two: `utf-8-sig` only strips a BOM at the front, it cannot handle UTF-16 and it cannot handle GBK. `json.load` with `utf-16` on the GBK file reports `truncated data`: the character count it decodes does not add up.
 
 The third line does not raise. The Chinese in the CSV is already `??`; it reads in as two question marks and validation finds nothing.
 
-Markdown is subtler. A `# Title` with a BOM renders in Python-Markdown as `<p>\ufeff# Title</p>` — not a heading but a paragraph that begins with an invisible character. TOML is the same: `tomllib.loads('\ufeffa = 1')` reports `Invalid statement (at line 1, column 1)`. Both formats require content from the first byte, and a BOM is not content.
+Markdown is subtler. A `# Title` with a BOM renders in Python-Markdown as `<p>\ufeff# Title</p>`, not a heading but a paragraph that begins with an invisible character. TOML is the same: `tomllib.loads('\ufeffa = 1')` reports `Invalid statement (at line 1, column 1)`. Both formats require content from the first byte, and a BOM is not content.
 
 Git treats UTF-16 as binary: `git diff --stat` shows `log.txt | Bin 10 -> 12 bytes`, with no lines and no content visible. Only the BOM-less UTF-8 copy gets line-level differences like `1 +`.
 
@@ -116,7 +116,7 @@ For a BOM, flip it: `[Text.UTF8Encoding]::new($true)`; in 7 you can also write `
 
 When reading, do not trust the default: 5.1's `Get-Content` decodes BOM-less UTF-8 as ANSI and reads `中文` as three garbage characters; 7's `Get-Content` decodes GBK as UTF-8 and turns every byte into a `U+FFFD`. Same file, two versions, two different ways of being wrong.
 
-Reading back needs the encoding written out just the same. In 5.1, `Get-Content -Encoding utf8` reads BOM-less UTF-8; leave it off and you get ANSI. Reading 5.1's GBK output in 7 needs a code page name: `-Encoding 936` is accepted in 7 and rejected in 5.1 — 5.1's set holds names like `Default`, `Oem`, `Unicode`, with no numbers and no `ansi`.
+Reading back needs the encoding written out just the same. In 5.1, `Get-Content -Encoding utf8` reads BOM-less UTF-8; leave it off and you get ANSI. Reading 5.1's GBK output in 7 needs a code page name: `-Encoding 936` is accepted in 7 and rejected in 5.1; 5.1's set holds names like `Default`, `Oem`, `Unicode`, with no numbers and no `ansi`.
 
 `Export-Csv` in 5.1 has to be given `-Encoding UTF8` explicitly, or the Chinese turns into question marks; and before `ConvertTo-Json` reaches disk, decide who is writing it.
 
@@ -133,4 +133,4 @@ $b = [IO.File]::ReadAllBytes($p)[0..3]
 
 `ff fe` is UTF-16LE, `ef bb bf` is UTF-8 with a BOM, `e4 b8 ad` is `中` in UTF-8, `d6 d0` is GBK. Four bytes are enough to say who wrote the file and how the downstream should read it.
 
-The first two bytes are the writer's signature: `ff fe` is 5.1's redirection, `ef bb bf` is UTF-8 with a BOM, and GBK has nothing at all — the one with no BOM is the hardest to recognise.
+The first two bytes are the writer's signature: `ff fe` is 5.1's redirection, `ef bb bf` is UTF-8 with a BOM, and GBK has nothing at all; the one with no BOM is the hardest to recognise.

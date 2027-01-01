@@ -24,7 +24,7 @@
 | `iri` | `"http://ƒøø.ßår/\n"` | 非法 | 合法 |
 | `iri-reference` | `"/âππ\n"` | 非法 | 合法 |
 
-七条全部判成合法——和套件的结论正好相反。`main` 上 `_format.py` 最近一次改动停在 2026 年 10 月 4 日的 `84bae0ea`；到 2026 年 11 月 25 日，`main` 上仍是这份文件，没有加过针对尾随换行的守卫。
+七条全部判成合法：和套件的结论正好相反。`main` 上 `_format.py` 最近一次改动停在 2026 年 10 月 4 日的 `84bae0ea`；到 2026 年 11 月 25 日，`main` 上仍是这份文件，没有加过针对尾随换行的守卫。
 
 ## 三条委托链，收尾都用了 `$`
 
@@ -57,7 +57,7 @@ re.fullmatch(r"1985-04-12T23:20:50Z", "1985-04-12T23:20:50Z\n") # None
 
 `$` 在 `re.MULTILINE` 下还会匹配每一行的行尾，范围更宽。这三处都没有开 `MULTILINE`，所以只漏掉最后那一个换行。
 
-Python 3.14 起，标准库补了一个 [`\z`](https://docs.python.org/3/library/re.html#regular-expression-syntax)，文档写的是「只匹配字符串末尾」，`\Z` 保留为它的兼容别名。三个包里写的 `$` 是老写法，在 3.14 上语义也没有变——它仍然在末尾换行之前收尾。
+Python 3.14 起，标准库补了一个 [`\z`](https://docs.python.org/3/library/re.html#regular-expression-syntax)，文档写的是「只匹配字符串末尾」，`\Z` 保留为它的兼容别名。三个包里写的 `$` 是老写法，在 3.14 上语义也没有变：它仍然在末尾换行之前收尾。
 
 ## 同一个库里的反例
 
@@ -65,9 +65,9 @@ jsonschema 并不是所有 format 都这样。同一份 `_format.py` 里：
 
 `date` 用 `_RE_DATE.fullmatch`，再交给 `date.fromisoformat`；`uuid` 用 `UUID()` 解析，再检查四个连字符的位置；`duration` 交给 `isoduration.parse_duration`，最后要求值以 `D`、`M`、`Y`、`W`、`H`、`S` 之一结尾。这三个在矩阵里都拒绝了尾随换行。
 
-`duration` 那条值得看一眼：它挡住换行不是因为校验了换行，而是因为「最后一个字符必须是单位字母」这个额外条件把 `\n` 排除了。换句话说，同一个库里，收尾写成 `fullmatch`、交给真正的解析器、或者加一条末尾条件，结果都不同；写成 `$` 的三条链，就都放行了。
+`duration` 那条值得看一眼：它挡住换行靠的是「最后一个字符必须是单位字母」这个额外条件把 `\n` 排除了，并不是校验了换行。同一个库里，收尾写成 `fullmatch`、交给真正的解析器、或者加一条末尾条件，结果都不同；写成 `$` 的三条链，就都放行了。
 
-`email` 是另一个方向：jsonschema 的 `is_email` 只检查字符串里有没有 `@`，比 `$` 还宽——套件里 `"test@iana.org\n"` 那条用例同样判非法，jsonschema 会放行，而且它放行的远不止这一条。
+`email` 是另一个方向：jsonschema 的 `is_email` 只检查字符串里有没有 `@`，比 `$` 还宽：套件里 `"test@iana.org\n"` 那条用例同样判非法，jsonschema 会放行，而且它放行的远不止这一条。
 
 ## 下游看到的是什么
 
@@ -82,7 +82,7 @@ jsonschema 并不是所有 format 都这样。同一份 `_format.py` 里：
 | `datetime.fromisoformat` | `1985-04-12T23:20:50Z\n` | `ValueError: Invalid isoformat string` |
 | `json.dumps` | 任何带尾随换行的值 | 转义成 `\\n`，日志里看不出来 |
 
-`urlsplit` 那一行是这次最值得记的：它在解析前会删掉 `\t`、`\r`、`\n` 三个字节（[`_UNSAFE_URL_BYTES_TO_REMOVE`](https://github.com/python/cpython/blob/main/Lib/urllib/parse.py)，为的是对齐浏览器的容错行为）。所以 `"http://foo.bar/a\nb"` 解析出来是 `http://foo.bar/ab`——**斜杠后面那一格的内容变了**，不是报错，是静默变成了另一个地址。校验器看到的是 A，下游拿到的是 B。
+`urlsplit` 那一行是这次最值得记的：它在解析前会删掉 `\t`、`\r`、`\n` 三个字节（[`_UNSAFE_URL_BYTES_TO_REMOVE`](https://github.com/python/cpython/blob/main/Lib/urllib/parse.py)，为的是对齐浏览器的容错行为）。所以 `"http://foo.bar/a\nb"` 解析出来是 `http://foo.bar/ab`：**斜杠后面那一格的内容变了**，没有报错，却静默变成了另一个地址。校验器看到的是 A，下游拿到的是 B。
 
 `json.dumps` 那一行则解释了为什么这类值不容易在日志里被发现：换行被转义成两个字符 `\n`，日志上是一条完整的 JSON。
 
@@ -116,7 +116,7 @@ for fmt, value in CASES.items():
 
 修法有两种粒度。一种是三个包各自把收尾从 `$` 改成 `\Z`（或者 `fullmatch`）；另一种是在 `jsonschema/_format.py` 的委托前加一处形状守卫，七个 format 共用。后一种更集中，因为三个包的维护节奏不同，而套件的用例已经先一步收紧了。
 
-改 `$` 为 `\Z` 是最小的改法：`rfc3987` 的 pattern 是 `'^%%(%s)s$'` 这样拼出来的，只动末尾一个字符；`fqdn` 有两份 pattern（一份允许下划线），两份都要改。`fullmatch` 更彻底，但要把 pattern 开头的 `^` 一并去掉，对拼接式的 pattern 来说反而动得多。形状守卫则不动上游包，只在调用前多一次 `endswith` 判断——代价是每个委托点都要记得加。
+改 `$` 为 `\Z` 是最小的改法：`rfc3987` 的 pattern 是 `'^%%(%s)s$'` 这样拼出来的，只动末尾一个字符；`fqdn` 有两份 pattern（一份允许下划线），两份都要改。`fullmatch` 更彻底，但要把 pattern 开头的 `^` 一并去掉，对拼接式的 pattern 来说反而动得多。形状守卫则不动上游包，只在调用前多一次 `endswith` 判断：代价是每个委托点都要记得加。
 
 三个包的发布节奏也影响改在哪一侧：[rfc3987](https://pypi.org/project/rfc3987/) 的 1.3.8 停在 2018 年，[rfc3339-validator](https://pypi.org/project/rfc3339-validator/) 的 0.1.4 停在 2021 年，[fqdn](https://pypi.org/project/fqdn/) 的 1.6.0 是 2026 年 9 月发的。两个多年没动的包，要它们为这条边单独发版不太现实。
 

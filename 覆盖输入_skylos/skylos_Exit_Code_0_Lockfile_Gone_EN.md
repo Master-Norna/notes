@@ -11,11 +11,11 @@ $ echo $?
 
 `Cargo.lock` was 1817 bytes for seven packages. It is 13633 bytes now, and what sits there is a CycloneDX JSON document: `$schema`, `bomFormat`, `components`. The `[[package]]` list is gone.
 
-`skylos sbom` is the dependency-inventory command: it reads the lockfiles and manifests in a project and writes a CycloneDX or SPDX JSON document. `-o` takes the output path, `-` means standard output. The output may be a new file or a file that is already part of the project — including one the command just read from. skylos is a code scanner; `sbom` is its dependency-inventory subcommand, and it runs offline by default.
+`skylos sbom` is the dependency-inventory command: it reads the lockfiles and manifests in a project and writes a CycloneDX or SPDX JSON document. `-o` takes the output path, `-` means standard output. The output may be a new file or a file that is already part of the project, including one the command just read from. skylos is a code scanner; `sbom` is its dependency-inventory subcommand, and it runs offline by default.
 
 After `Cargo.lock` is overwritten, `cargo build` resolves from `Cargo.toml` again and writes a new lockfile, possibly with versions other than the pinned ones. If the lockfile is in version control, `git diff` shows the whole file replaced. Manifests are heavier: `serde = "1"` in `Cargo.toml`, `<dependency>` in `pom.xml`, `install_requires` in `setup.py` are written by hand, and no command turns an SBOM back into them.
 
-The same command exits 2 and leaves the file alone on 5.5.0 and later. On earlier versions — tested back to 4.50.1, through 5.4.0 — it exits 0 and replaces the file. `pip install -U skylos` to 5.5.0 or newer (the latest is [5.7.0](https://github.com/duriantaco/skylos/releases/tag/v5.7.0)) and the problem is gone.
+The same command exits 2 and leaves the file alone on 5.5.0 and later. On earlier versions (tested back to 4.50.1, through 5.4.0) it exits 0 and replaces the file. `pip install -U skylos` to 5.5.0 or newer (the latest is [5.7.0](https://github.com/duriantaco/skylos/releases/tag/v5.7.0)) and the problem is gone.
 
 ## The guard knows 11 names
 
@@ -120,15 +120,15 @@ The bytes do not change. `-o Cargo.toml` also exits 2; `-o sbom.json` writes nor
 | Merge `7eff6a5` | refuses | 2 | 1817 B → 1817 B |
 | PyPI 5.4.0 | writes 0 packages | 0 | 1817 B → 3270 B |
 
-The third row deserves its own sentence: 5.4.0 also overwrites, but its SBOM contains no Cargo packages — the collector returns 0 packages for this Cargo project and prints an `SBOM incomplete` warning. **Overwriting and "what was read" are two separate things**: the guard runs before collection, so what the collector found does not change whether the file gets written.
+The third row deserves its own sentence: 5.4.0 also overwrites, but its SBOM contains no Cargo packages; the collector returns 0 packages for this Cargo project and prints an `SBOM incomplete` warning. **Overwriting and "what was read" are two separate things**: the guard runs before collection, so what the collector found does not change whether the file gets written.
 
 ## Why extend the list
 
-The most direct idea is "run the collector first and see whether the output path is one of the files it read". That walks the project twice, and the collector may fail to read a file because of permissions or a symlink; when it cannot read a file it cannot rule it out, so the guard misses it. The output may also sit outside the project, go through a symlink, or point into a directory that does not exist yet — a dynamic check would have to cover all of that.
+The most direct idea is "run the collector first and see whether the output path is one of the files it read". That walks the project twice, and the collector may fail to read a file because of permissions or a symlink; when it cannot read a file it cannot rule it out, so the guard misses it. The output may also sit outside the project, go through a symlink, or point into a directory that does not exist yet: a dynamic check would have to cover all of that.
 
 Another idea is "refuse if the output file already exists". That is too broad: an SBOM is routinely written over the previous one, and `-o sbom.json` should not fail on the second run.
 
-So the guard uses a static list: cheap, and aligned with the collector's supported names. The cost is that two lists have to stay in sync — and this bug is a sync that was missed. The fix adds the 13 names to the set without changing how the check works. The production change is 13 lines; the tests add 28 lines and change 3.
+So the guard uses a static list: cheap, and aligned with the collector's supported names. The cost is that two lists have to stay in sync, and this bug is a sync that was missed. The fix adds the 13 names to the set without changing how the check works. The production change is 13 lines; the tests add 28 lines and change 3.
 
 A static list knows conventional file names, not file names referenced by another file. The maintainer named that branch in review:
 
@@ -152,13 +152,13 @@ The eleven names did not grow in a day. From [4.50.1](https://github.com/duriant
 
 ## Which projects it hits
 
-These 13 names span nine ecosystems — Bun, Cargo, Composer, RubyGems, Pub, Gradle, NuGet, Maven and setuptools. Any project that carries one of these dependency files and runs an SBOM step in CI can run into it.
+These 13 names span nine ecosystems: Bun, Cargo, Composer, RubyGems, Pub, Gradle, NuGet, Maven and setuptools. Any project that carries one of these dependency files and runs an SBOM step in CI can run into it.
 
-- **Rust**: `Cargo.lock` sits in version control, so after the overwrite `git diff` is the whole file, yet `cargo build` still succeeds — it resolves from `Cargo.toml` again, with versions that need not match the pinned ones. In review that diff is easy to wave through as "a lockfile update"; the cost is a build against a different dependency graph.
+- **Rust**: `Cargo.lock` sits in version control, so after the overwrite `git diff` is the whole file, yet `cargo build` still succeeds; it resolves from `Cargo.toml` again, with versions that need not match the pinned ones. In review that diff is easy to wave through as "a lockfile update"; the cost is a build against a different dependency graph.
 - **PHP / Dart / Java / .NET**: `composer.lock`, `composer.json`, `pubspec.lock`, `pubspec.yaml`, `gradle.lockfile`, `packages.lock.json`, `pom.xml`. Every one of these names looks like an ordinary output file name, so appending it to `$OUT` meets almost no friction.
 - **Python packaging**: `setup.py` and `setup.cfg` are hand-written; once overwritten, no command reconstructs `install_requires` from the SBOM. Only version control brings them back, and if they were never committed they are gone.
 
-To tell whether it hits you, you do not need the ecosystem list — look at what sits to the right of `-o` in the CI script. A literal like `sbom.json` or `report/bom.json` is fine; a variable shared across an ecosystem matrix is the case worth a second look.
+To tell whether it hits you, you do not need the ecosystem list: look at what sits to the right of `-o` in the CI script. A literal like `sbom.json` or `report/bom.json` is fine; a variable shared across an ecosystem matrix is the case worth a second look.
 
 ## Checking your own install
 
@@ -174,7 +174,7 @@ $ python -c "import inspect, skylos.commands.sbom_cmd as m; print('cargo.lock' i
 skylos sbom . -o Cargo.lock; echo "exit=$LASTEXITCODE"
 ```
 
-`exit=2` with the bytes unchanged means the fixed version; `exit=0` with the file turned into JSON means you hit it. Restore the lockfile afterwards — a rebuild may pin different versions, and `git diff` will tell you.
+`exit=2` with the bytes unchanged means the fixed version; `exit=0` with the file turned into JSON means you hit it. Restore the lockfile afterwards: a rebuild may pin different versions, and `git diff` will tell you.
 
 CI scripts often use `-o "$OUT"`, with `$OUT` assembled from an environment variable or a matrix parameter. Any combination that lands on one of those 24 names turns the dependency file into an SBOM on 5.4.0 and earlier; the more ecosystems the matrix spreads over, the easier it is to hit one.
 

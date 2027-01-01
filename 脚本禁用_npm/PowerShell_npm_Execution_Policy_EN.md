@@ -43,7 +43,7 @@ $env:PATH = "$env:TEMP\foo-prec;" + $env:PATH
 foo
 ```
 
-Both 5.1 and 7 resolve to `foo.ps1`, and running `foo` outputs `FROM-PS1`. Now look at `PATHEXT` — there is no `.PS1` in it:
+Both 5.1 and 7 resolve to `foo.ps1`, and running `foo` outputs `FROM-PS1`. Now look at `PATHEXT`; there is no `.PS1` in it:
 
 ```
 COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL
@@ -57,7 +57,7 @@ So this is not a PATHEXT ordering issue. PowerShell scans PATH directory by dire
 
 The [about_Execution_Policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-5.1) documentation says Restricted is the default execution policy for Windows clients, which "permits individual commands, but doesn't allow scripts"; when every scope is Undefined, Restricted is what takes effect. Restricted blocks PowerShell scripts: .ps1, .psm1, .ps1xml, profile files; `.cmd` is a batch file, not on that list, and the gate does not exist for it.
 
-There is also the corporate GPO: with the "Turn on Script Execution" policy set to disabled, scripts do not run — equivalent to Restricted, and it overrides the policy of every scope; setting CurrentUser to RemoteSigned yourself does not override it. Errors like this are rarely npm changing by itself; more often the machine changed: a new computer with nothing set is Restricted, and a corporate domain policy update can switch script execution off entirely.
+There is also the corporate GPO: with the "Turn on Script Execution" policy set to disabled, scripts do not run (equivalent to Restricted), and it overrides the policy of every scope; setting CurrentUser to RemoteSigned yourself does not override it. Errors like this are rarely npm changing by itself; more often the machine changed: a new computer with nothing set is Restricted, and a corporate domain policy update can switch script execution off entirely.
 
 Reproducing this needs no system setting change; just start a child process:
 
@@ -74,7 +74,7 @@ powershell -NoProfile -ExecutionPolicy Restricted -Command "npm.cmd -v"
 
 The batch file passes as usual. The same npm called from cmd.exe also passes: cmd resolves by PATHEXT: in the table from the previous section there is no `.PS1`, so it picks up `npm.cmd`; measured, `cmd /c npm -v` outputs 10.9.9. This gate exists only on PowerShell's load path.
 
-If the policy is AllSigned, npm.ps1 is blocked the same way — it is not signed; on both shells the measured exit code is 1, and the message changes to `not digitally signed`, the same sentence as the MOTW gate in the next section.
+If the policy is AllSigned, npm.ps1 is blocked the same way: it is not signed; on both shells the measured exit code is 1, and the message changes to `not digitally signed`, the same sentence as the MOTW gate in the next section.
 
 While here, the local policy list:
 
@@ -113,9 +113,9 @@ powershell -NoProfile -ExecutionPolicy RemoteSigned -File $p
 
 The marking above is done with `Set-Content -Stream`, simulating the stream a browser download writes.
 
-Both shells block it in measurement. 5.1 reports `The file ... is not digitally signed. You cannot run this script on the current system.`; 7 reports `文件 ... 未进行数字签名。无法在当前系统上运行此脚本。` ("the file ... is not digitally signed; you cannot run this script on the current system.") — a different sentence from gate 1's `running scripts is disabled`.
+Both shells block it in measurement. 5.1 reports `The file ... is not digitally signed. You cannot run this script on the current system.`; 7 reports `文件 ... 未进行数字签名。无法在当前系统上运行此脚本。` ("the file ... is not digitally signed; you cannot run this script on the current system."), a different sentence from gate 1's `running scripts is disabled`.
 
-Two details. First, the decisive part is the `ZoneId=3` line: a `Zone.Identifier` stream without that line does not trigger the block — the first version of the repro script left it out and did not reproduce; adding it brought the block back. Second, not every downloader marks files: the documentation names `curl.exe`, `Invoke-RestMethod`, and `Invoke-WebRequest`; files downloaded with them may carry no mark.
+Two details. First, the decisive part is the `ZoneId=3` line: a `Zone.Identifier` stream without that line does not trigger the block: the first version of the repro script left it out and did not reproduce; adding it brought the block back. Second, not every downloader marks files: the documentation names `curl.exe`, `Invoke-RestMethod`, and `Invoke-WebRequest`; files downloaded with them may carry no mark.
 
 To check whether a file carries the mark, `Get-Item`'s `-Stream` parameter reads it directly: a marked file queried with `-Stream Zone.Identifier` returns the `[ZoneTransfer]` and `ZoneId=3` content; an unmarked file queried with `-Stream *` shows only the default stream `:$DATA`.
 
@@ -144,7 +144,7 @@ When you hit this error, three commands locate it: `Get-Command npm` shows what 
 | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` | this user's script rules, written to the registry | the MOTW gate stays; on GPO machines it does not override |
 | Child process `-ExecutionPolicy Bypass` | the policy of one session | gone when the window closes |
 
-Which one to pick depends on which gate you hit and whose machine it is. Against MOTW, `Unblock-File` is the fix that matches the cause; the mark travels with the file, and once unblocked the same file is no longer stopped; in the measurement above, unblocking let it run. Against Restricted on your own machine, RemoteSigned is a common configuration for development boxes — the documentation's position is that the execution policy is defense in depth, not a security boundary; it still blocks unsigned scripts downloaded from the Internet and lets local scripts through. On company machines the policy is usually locked by GPO; the setting command can succeed while the effective policy stays unchanged; in that case `npm.cmd` is the way that needs no one's permission.
+Which one to pick depends on which gate you hit and whose machine it is. Against MOTW, `Unblock-File` is the fix that matches the cause; the mark travels with the file, and once unblocked the same file is no longer stopped; in the measurement above, unblocking let it run. Against Restricted on your own machine, RemoteSigned is a common configuration for development boxes: the documentation's position is that the execution policy is defense in depth, not a security boundary; it still blocks unsigned scripts downloaded from the Internet and lets local scripts through. On company machines the policy is usually locked by GPO; the setting command can succeed while the effective policy stays unchanged; in that case `npm.cmd` is the way that needs no one's permission.
 
 ## Ask what it resolved to first
 

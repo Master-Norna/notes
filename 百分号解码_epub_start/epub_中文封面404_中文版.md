@@ -19,7 +19,7 @@ let path = request.uri().path().trim_start_matches('/');
 let result = serve_entry(ctx.app_handle(), path);
 ```
 
-[这两行](https://github.com/CaramelizedCUDA/epub-start/blob/ed7e300bfa894acc3854c2012db9e67a264bbd14/src-tauri/src/protocol/mod.rs#L13-L14)把 URI 的 path 原样交给 `serve_entry`。`serve_entry` 再用 `normalize_entry_path` 做结构规范化——拒绝空路径、反斜杠、`..`、绝对路径——但它不改变字符串的字节。后面的 `read_book_resource` 拿这个字符串去 ZIP 里按字面比较条目名。
+[这两行](https://github.com/CaramelizedCUDA/epub-start/blob/ed7e300bfa894acc3854c2012db9e67a264bbd14/src-tauri/src/protocol/mod.rs#L13-L14)把 URI 的 path 原样交给 `serve_entry`。`serve_entry` 再用 `normalize_entry_path` 做结构规范化（拒绝空路径、反斜杠、`..`、绝对路径），但它不改变字符串的字节。后面的 `read_book_resource` 拿这个字符串去 ZIP 里按字面比较条目名。
 
 浏览器不会把 `图` 直接放进请求行。按 [RFC 3986 §2.1](https://www.rfc-editor.org/rfc/rfc3986#section-2.1)，URI 里的数据字节要先写成 `%` 加两个十六进制数字；中文的 UTF-8 字节因此变成 `%E5%9B%BE` 这样的三元组。请求到达处理器时，`request.uri().path()` 仍是这种编码形式。**同一个条目名，在 ZIP 里和 URI 里不是同一种字符串。**
 
@@ -43,7 +43,7 @@ let path = percent_encoding::percent_decode(&request.uri().path().as_bytes()[1..
 
 `normalize_entry_path` 会拒绝 `..`。这个检查只有看到解码后的路径才有意义。
 
-如果先校验再解码，`%2E%2E/secret` 里的 `%2E%2E` 会被当成一个普通目录名——没有反斜杠、不以 `/` 开头、不是 `..`——顺利通过；解码之后它才变成 `../secret`，而这时已经进了 ZIP 查找。修复把顺序反过来：先解码，再校验。`%2E%2E/secret` 解开成 `../secret`，在 `normalize_entry_path` 里被拒绝，返回 403。
+如果先校验再解码，`%2E%2E/secret` 里的 `%2E%2E` 会被当成一个普通目录名（没有反斜杠、不以 `/` 开头、不是 `..`），顺利通过；解码之后它才变成 `../secret`，而这时已经进了 ZIP 查找。修复把顺序反过来：先解码，再校验。`%2E%2E/secret` 解开成 `../secret`，在 `normalize_entry_path` 里被拒绝，返回 403。
 
 复现工程里这一行是 `encoded dot-dot`：修前 404（字面查 `%2E%2E/secret` 没命中），修后 403。**解码必须在校验之前**，否则校验看到的是一层伪装。
 
@@ -51,7 +51,7 @@ let path = percent_encoding::percent_decode(&request.uri().path().as_bytes()[1..
 
 `save_book_image` 是另一个入口。它接收前端传来的 `entry_path`，在 [`image_service.rs:25`](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src-tauri/src/services/image_service.rs#L25) 只调用 `normalize_entry_path`，没有解码。
 
-这不是漏了，而是因为前端已经解过。`imageInteractions.ts` 在构造图片目标时调用 `decodeURIComponent`（[495 行](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src/features/reader/engine/imageInteractions.ts#L495) 和 [509 行](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src/features/reader/engine/imageInteractions.ts#L509)），传给后端的是 `图片/封面.png` 这种形态。后端如果再解一次，等于对已经解过的字符串再解一次。
+这里没有漏：前端已经解过。`imageInteractions.ts` 在构造图片目标时调用 `decodeURIComponent`（[495 行](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src/features/reader/engine/imageInteractions.ts#L495) 和 [509 行](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src/features/reader/engine/imageInteractions.ts#L509)），传给后端的是 `图片/封面.png` 这种形态。后端如果再解一次，等于对已经解过的字符串再解一次。
 
 代价在 demo 里能看到：条目 `OEBPS/100%.png` 在修前走字面查找，200；修后如果走同一条解码路径，`100%` 里的 `%` 后跟的是 `.p`，不是十六进制，直接 400。真实请求里 `save_book_image` 是另一条命令，不经过 `epub_protocol`；demo 把 `100%.png` 当协议请求跑，是为了让这条边界显形。`100%.png` 从 viewer 来时带的是已解码的 `%`，它不该再过解码器。RFC 3986 §2.4 把这条写成规则：
 
@@ -67,7 +67,7 @@ let path = percent_encoding::percent_decode(&request.uri().path().as_bytes()[1..
 .register_uri_scheme_protocol("epub", epub_protocol)
 ```
 
-epub.js 打开 `epub://localhost/book/<id>/` 之后，书里所有相对地址都解析到这个前缀上。章节 xhtml、样式表、字体、图片，取任何一样都经过同一个入口——坏掉的不是"封面那张图"，而是这本书里所有条目名不能原样放进 URL 的东西。
+epub.js 打开 `epub://localhost/book/<id>/` 之后，书里所有相对地址都解析到这个前缀上。章节 xhtml、样式表、字体、图片，取任何一样都经过同一个入口：坏掉的是这本书里所有条目名不能原样放进 URL 的东西，不止"封面那张图"。
 
 中文书里这类条目不少：`OEBPS/图片/封面.png`、`OEBPS/字体/正文.ttf`；手工换过封面的书还常留下 `cover v2.png` 这种带空格的版本。反过来，`META-INF/container.xml`、`OEBPS/chapter.xhtml` 这些全 ASCII 的条目一直是好的，于是症状很容易被读成"正文能打开，图全裂了"，然后往图片格式、解码器那边查。
 
@@ -131,7 +131,7 @@ print([n for n in names if any(ord(c) > 127 or c in " #?%" for c in n)])
 
 ## 新出现的 400 会不会误伤
 
-400 是这次修复带进来的新状态码，只有三种情况触发：`%` 后面不足两位、十六进制不合法、解出来的字节不是合法 UTF-8。真实浏览器发不出前两种请求——它总把 `%` 写成 `%25`，所以条目 `100%.png` 在请求行里是 `100%25.png`，解回 `100%.png`，照常 200。表里「未编码 `100%.png`」那一行返回 400，是因为那里故意把 `100%.png` 原样发了过去，没有浏览器会这样发。
+400 是这次修复带进来的新状态码，只有三种情况触发：`%` 后面不足两位、十六进制不合法、解出来的字节不是合法 UTF-8。真实浏览器发不出前两种请求：它总把 `%` 写成 `%25`，所以条目 `100%.png` 在请求行里是 `100%25.png`，解回 `100%.png`，照常 200。表里「未编码 `100%.png`」那一行返回 400，是因为那里故意把 `100%.png` 原样发了过去，没有浏览器会这样发。
 
 403 不是新的，只是以前轮不到它：`%2E%2E` 解出来是 `..`，在 `normalize_entry_path` 里被拦下。修前它先变成 404（字面查找没命中），根本走不到校验。
 
@@ -139,6 +139,6 @@ print([n for n in names if any(ord(c) > 127 or c in " #?%" for c in n)])
 
 合并提交在同一个文件里加了三个测试，正好对应上面三个位置：解码（[`uri_path_decodes_percent_encoded_entries`，381 行](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src-tauri/src/protocol/mod.rs#L381)）、解码失败（[`uri_path_rejects_invalid_percent_encoding`，401 行](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src-tauri/src/protocol/mod.rs#L401)）、解码后再校验（[`percent_encoded_traversal_is_decoded_then_rejected`，409 行](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src-tauri/src/protocol/mod.rs#L409)）。
 
-维护者在 PR head 的隔离快照上跑过 `cargo fmt --check`、`cargo check --locked` 和 `cargo test --locked protocol::tests`——15 个测试，含这 3 个新增。WebView 里的实际加载没有跑，所以"viewer 侧仍会坏"这件事，只有 review 那段推理，没有上游的实测。
+维护者在 PR head 的隔离快照上跑过 `cargo fmt --check`、`cargo check --locked` 和 `cargo test --locked protocol::tests`：15 个测试，含这 3 个新增。WebView 里的实际加载没有跑，所以"viewer 侧仍会坏"这件事，只有 review 那段推理，没有上游的实测。
 
 补丁不大，真正要判断的只有三个位置：入口解码一次、校验看解码后的路径、已经解码过的层不再解。三处里任何一处换个位置，表里就会有一组数字翻过来。

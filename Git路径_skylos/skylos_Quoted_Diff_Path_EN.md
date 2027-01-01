@@ -27,7 +27,7 @@ Two assumptions. After `+++` there is always `b/`, and the path starts at the si
 
 ## The diff is read twice
 
-In a single `skylos cicd review`, [`run_pr_review`](https://github.com/duriantaco/skylos/blob/380b2a3e315ca05f5546139c691b678114e38dc4/skylos/cicd/review.py#L48) reads the diff once, `get_changed_line_ranges(diff_base, cwd=review_root, ...)`. The ranges that come back filter the findings the scanner produced over the whole tree — only those on changed lines stay, through [`filter_findings_to_diff`](https://github.com/duriantaco/skylos/blob/380b2a3e315ca05f5546139c691b678114e38dc4/skylos/cicd/review.py#L529). The second read is for security regressions, `_detect_regressions_from_diff(diff_base, ...)`: it needs each file's own diff text to see that a control such as `@login_required` was deleted, and `_get_per_file_diffs` is what serves that step. The two commands do not even share a `--unified` value: `get_changed_line_ranges` passes `--unified=0`, since it only wants line numbers; `_get_per_file_diffs` passes `--unified=3`, since it needs the context to see a decorator go.
+In a single `skylos cicd review`, [`run_pr_review`](https://github.com/duriantaco/skylos/blob/380b2a3e315ca05f5546139c691b678114e38dc4/skylos/cicd/review.py#L48) reads the diff once, `get_changed_line_ranges(diff_base, cwd=review_root, ...)`. The ranges that come back filter the findings the scanner produced over the whole tree: only those on changed lines stay, through [`filter_findings_to_diff`](https://github.com/duriantaco/skylos/blob/380b2a3e315ca05f5546139c691b678114e38dc4/skylos/cicd/review.py#L529). The second read is for security regressions, `_detect_regressions_from_diff(diff_base, ...)`: it needs each file's own diff text to see that a control such as `@login_required` was deleted, and `_get_per_file_diffs` is what serves that step. The two commands do not even share a `--unified` value: `get_changed_line_ranges` passes `--unified=0`, since it only wants line numbers; `_get_per_file_diffs` passes `--unified=3`, since it needs the context to see a decorator go.
 
 Both chains end up in one comment: the second read misreads, so security regressions get no input; the first does not, so ordinary findings arrive as usual.
 
@@ -42,7 +42,7 @@ In Git's diff output the `+++` line is not always `+++ b/path`. Change the filen
 | `中文名.py` | `+++ "b/src/\344\270\255\346\226\207\345\220\215.py"` | `+++ b/src/中文名.py` |
 | `my views.py` | `+++ b/src/my views.py` `<TAB>` | same as left |
 
-The last row ends with a real 0x09 byte. Turning off [`core.quotePath`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath) only removes the quotes and octal escapes around non-ASCII names; the TAB after a path with a space stays, because it is not an escape — it is the boundary Git draws for a name containing spaces. So changing the config is not a fix: that half cannot be changed, and neither can a fake file header inside a hunk nor a bare CR.
+The last row ends with a real 0x09 byte. Turning off [`core.quotePath`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath) only removes the quotes and octal escapes around non-ASCII names; the TAB after a path with a space stays, because it is not an escape: it is the boundary Git draws for a name containing spaces. So changing the config is not a fix: that half cannot be changed, and neither can a fake file header inside a hunk nor a bare CR.
 
 The PR lists four; with the decode failure there are five. The project in `Git路径_skylos/git_diff_paths_demo/` builds each one in a real Git repository and runs both versions of the functions verbatim.
 
@@ -96,7 +96,7 @@ The scanner sees a `diff --git` at column zero and believes a new file begins. T
 
 ### Source bytes that are not UTF-8
 
-A latin-1 source file puts `0xE9` into the diff. `text=True` decodes as the local locale (UTF-8) and fails on `0xE9`. The exception is not raised inside `run()` — reading happens on another thread, `result.stdout` becomes `None`, and the next line reports:
+A latin-1 source file puts `0xE9` into the diff. `text=True` decodes as the local locale (UTF-8) and fails on `0xE9`. The exception is not raised inside `run()`; reading happens on another thread, `result.stdout` becomes `None`, and the next line reports:
 
 ```text
 AttributeError: 'NoneType' object has no attribute 'splitlines'
@@ -131,7 +131,7 @@ return path[2:]
 
 The call site passes `line[4:]`, everything after `+++ `, and the function strips the `b/` itself. The TAB split comes first and the unquoting second, and the two forms exclude each other: a path with spaces is not quoted and ends with a TAB; a path with a TAB, a newline or a double quote is quoted, with everything inside escaped. `_unquote_c_style` lives in [`skylos/done/base.py`](https://github.com/duriantaco/skylos/blob/380b2a3e315ca05f5546139c691b678114e38dc4/skylos/done/base.py); the single-character escapes `\t`, `\"`, `\\`, `\n` and the three-digit octal escapes each resolve on their own, and what comes out is bytes that are then decoded, so `"b/src/caf\303\251.py"` lands as `src/café.py`.
 
-`text=True` also takes `errors="replace"`, but decoding is only one of the two problems: universal newlines remain, and a bare CR still conjures a fake header. Reading bytes and decoding them yourself splits lines on `\n` alone, settling both at once. The comment in the merge says `like get_changed_line_ranges` — the fix is to make this spot behave like that one.
+`text=True` also takes `errors="replace"`, but decoding is only one of the two problems: universal newlines remain, and a bare CR still conjures a fake header. Reading bytes and decoding them yourself splits lines on `\n` alone, settling both at once. The comment in the merge says `like get_changed_line_ranges`: the fix is to make this spot behave like that one.
 
 `_new_diff_header_path` does not guess at shapes it does not know: a path that does not start with `b/`, a quote that does not close, both `raise ValueError`. The exception leaves the loop in `_get_per_file_diffs` and is caught by `run_pr_review`'s `except ValueError`, which prints `Skylos PR review unavailable` and exits 2. The review stops, but it does not finish with a report that is missing one file.
 
@@ -159,7 +159,7 @@ And the deleted decorator:
 | bare CR | no (hunk truncated) | yes |
 | latin-1 source bytes | no (exception) | yes |
 
-`get_changed_line_ranges` is right in all five — it goes through the other parser. The problem is not Git, and not the rule.
+`get_changed_line_ranges` is right in all five: it goes through the other parser. The problem is not Git, and not the rule.
 
 Run it without `--test` and the output is two dictionaries per scenario. Two of them:
 
@@ -178,11 +178,11 @@ merged: {'files': ['src/my views.py'], 'removed': {'src/my views.py': ['-@login_
 
 The first dictionary is the cleanest sample of this bug. The parent has `files` empty and `removed` empty, so `detect_security_regressions` is never called even once; and the file itself is inside `get_changed_line_ranges`' changed ranges, so the ordinary findings the scanner turns up on it are reported as usual. One file, a conclusion on one side and none on the other.
 
-The second dictionary is the opposite case: the parent sees the file and sees the deleted decorator, and the key just carries one extra TAB. The finding is still there; the path is what is wrong — the next consumer takes it to GitHub's diff to find a position and finds nothing.
+The second dictionary is the opposite case: the parent sees the file and sees the deleted decorator, and the key just carries one extra TAB. The finding is still there; the path is what is wrong: the next consumer takes it to GitHub's diff to find a position and finds nothing.
 
 ## The comment lands outside the diff
 
-All three key errors end in the same place: `_post_pr_review` looks up the position in the diff by path — [GitHub's comments API](https://docs.github.com/en/rest/pulls/comments) wants `path` and `position`, and both have to match a file in the diff. With a key of `src/my views.py\t` or `victim.js`, GitHub's diff has no such path, and the comment goes out carrying a position outside the diff. The PR body calls this class "posted as a comment path outside the diff".
+All three key errors end in the same place: `_post_pr_review` looks up the position in the diff by path; [GitHub's comments API](https://docs.github.com/en/rest/pulls/comments) wants `path` and `position`, and both have to match a file in the diff. With a key of `src/my views.py\t` or `victim.js`, GitHub's diff has no such path, and the comment goes out carrying a position outside the diff. The PR body calls this class "posted as a comment path outside the diff".
 
 Worse than a misplaced comment is no comment at all. A file with a non-ASCII path sits in the changed list, and the conclusion is "nothing wrong"; a file with a bare CR is reviewed halfway, and the rest of the hunk is discarded as a new file. When a tool like this does not fail, nobody goes to look at whether that column is empty or right.
 
@@ -197,7 +197,7 @@ $ git -c core.quotePath=false ls-files | LC_ALL=C grep '[^ -~]'   # non-ASCII pa
 $ git ls-files | grep ' '                                        # paths with a space
 ```
 
-The first needs `-c core.quotePath=false`; otherwise `ls-files` turns Chinese names into octal escapes itself and grep never matches. Both only cover the first two shapes: a hit means the repository has such a path, and it gets hit the time that path enters a PR's change. The last three — a line in a hunk that looks like a file header, a bare CR, source bytes that are not UTF-8 — cannot be found this way; that takes reading the source.
+The first needs `-c core.quotePath=false`; otherwise `ls-files` turns Chinese names into octal escapes itself and grep never matches. Both only cover the first two shapes: a hit means the repository has such a path, and it gets hit the time that path enters a PR's change. The last three (a line in a hunk that looks like a file header, a bare CR, source bytes that are not UTF-8) cannot be found this way; that takes reading the source.
 
 On versions, the line falls at 5.5.0 (version numbers and dates from [PyPI](https://pypi.org/project/skylos/#history) and the repository's releases):
 
@@ -208,7 +208,7 @@ On versions, the line falls at 5.5.0 (version numbers and dates from [PyPI](http
 | 2026-11-09 | `380b2a3e` (#1196) | as on the left | `_new_diff_header_path` |
 | 2026-11-10 | 5.5.0 | as above | as above |
 
-The two readings have not always been like this. `_new_diff_header_path` came in with #1172, and that commit fixed `_parse_unified_diff` whole — bytes, `in_hunk`, the new function — while `_get_per_file_diffs` stayed where it was. Four days later #1196 fills in that one spot. 5.4.0 shipped before #1172, so in that version both chains are still `line[6:]`; only from 5.5.0 do they agree.
+The two readings have not always been like this. `_new_diff_header_path` came in with #1172, and that commit fixed `_parse_unified_diff` whole (bytes, `in_hunk`, the new function) while `_get_per_file_diffs` stayed where it was. Four days later #1196 fills in that one spot. 5.4.0 shipped before #1172, so in that version both chains are still `line[6:]`; only from 5.5.0 do they agree.
 
 The matching line in the 5.5.0 release notes is `cicd: read the PR diff as bytes and parse Git's quoted paths (#1196)`. Which version you have, and what the copy you installed actually does, two commands will tell you:
 
@@ -229,7 +229,7 @@ One line from the PR:
 
 The file looked reviewed. The fix did not touch the report; it touched the few lines that read the diff.
 
-Upstream added four tests for this behaviour, and the latin-1 case is not one of them. That one is fixed by `errors="replace"`, but the comment explains why bytes are read — universal newlines turn a bare CR into a fake header — and says nothing about the decode failure. The fifth shape can be built in the demo and has no matching line upstream.
+Upstream added four tests for this behaviour, and the latin-1 case is not one of them. That one is fixed by `errors="replace"`, but the comment explains why bytes are read (universal newlines turn a bare CR into a fake header) and says nothing about the decode failure. The fifth shape can be built in the demo and has no matching line upstream.
 
 The four tests assert `list(diffs)` to concrete paths first, and talk about findings second. Assert on findings alone and the test still passes on an empty result, with not one file split out. Same for your own checks: when a column is empty, first see whether it says which files it looked at; if it cannot say that, the pass only counts as not having checked.
 

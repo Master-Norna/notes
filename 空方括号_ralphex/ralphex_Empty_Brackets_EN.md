@@ -12,9 +12,9 @@ It advances through a Markdown plan file: `### Task N:` with a few `- [ ]` items
 
 After the first round ralphex prints `all tasks completed, starting code review...` and goes into code review. The `- [ ]` stays exactly where it was.
 
-One task line holds two sets of brackets. The `- [ ]` at the start is the checkbox that decides whether the step was done; the text after it is the task description, and whoever writes it often copies a signature straight out of the code — that is how `[]string` gets in. To decide whether a box is quoting a format example, ralphex reads the task text for brackets, and its regex takes an empty `[]` for an example as well.
+One task line holds two sets of brackets. The `- [ ]` at the start is the checkbox that decides whether the step was done; the text after it is the task description, and whoever writes it often copies a signature straight out of the code: that is how `[]string` gets in. To decide whether a box is quoting a format example, ralphex reads the task text for brackets, and its regex takes an empty `[]` for an example as well.
 
-Go's `[]string` and Python argparse's `default=[]` both hit. The same regex recognises `[x]` too — the marker of a ticked item — so `mark all tasks [x]` in the task text turns the whole box into an example, and so does an index like `s[x]`. v1.7.0 (2026-09-07) is the latest release and all of this is in it; the fix on main waits for the next version.
+Go's `[]string` and Python argparse's `default=[]` both hit. The same regex recognises `[x]` too (the marker of a ticked item), so `mark all tasks [x]` in the task text turns the whole box into an example, and so does an index like `s[x]`. v1.7.0 (2026-09-07) is the latest release and all of this is in it; the fix on main waits for the next version.
 
 If the plan has not run yet, scan for the empty-bracket kind first:
 
@@ -43,7 +43,7 @@ func (cb Checkbox) IsActionable() bool {
 
 A match returns false, and the box is filed as "this only describes the format, not a task". The person writing the plan sees `- [ ]` untouched; ralphex sees a task with nothing to execute.
 
-The gate asks that question in two places. When a task section parses, it walks the boxes of every task ([`Task.HasUncompletedActionableWork`](https://github.com/umputun/ralphex/blob/v1.7.0/pkg/plan/parse.go#L256)); when not a single task section parses, it falls back to scanning the file line by line ([`FileHasUncompletedCheckbox`](https://github.com/umputun/ralphex/blob/v1.7.0/pkg/plan/parse.go#L157)). The two never run together, and both ask the same `!cb.Checked && cb.IsActionable()` — which is why even a malformed plan with zero task sections leaks through the same door.
+The gate asks that question in two places. When a task section parses, it walks the boxes of every task ([`Task.HasUncompletedActionableWork`](https://github.com/umputun/ralphex/blob/v1.7.0/pkg/plan/parse.go#L256)); when not a single task section parses, it falls back to scanning the file line by line ([`FileHasUncompletedCheckbox`](https://github.com/umputun/ralphex/blob/v1.7.0/pkg/plan/parse.go#L157)). The two never run together, and both ask the same `!cb.Checked && cb.IsActionable()`, which is why even a malformed plan with zero task sections leaks through the same door.
 
 ![Two paths through the completion gate: with task sections it walks the boxes inside each task, with none it scans the file line by line. The two never run together, and both end at the same actionable check, where the question mark lets an empty bracket pair match](assets/two-paths.png)
 
@@ -51,7 +51,7 @@ The gate asks that question in two places. When a task section parses, it walks 
 
 Before [#222](https://github.com/umputun/ralphex/pull/222) (merged 2026-03-17, +275/−20) the completion check did one thing: read the plan line by line and, on seeing `- [ ]`, conclude there was work left. Plan templates also carry checkboxes in `## Success criteria`, `## Overview` and `## Context` sections. Nothing will ever tick those, so the completion signal was rejected every time and the run looped until the iteration cap.
 
-#222 turned the check into a parse first, looking only at boxes inside `### Task N:` and `### Iteration N:` sections, and closing the current task when a `##` heading shows up so the boxes below are not attached to the task above. The same change exempted boxes whose text contains `[ ]` or `[x]` — the template has a line like
+#222 turned the check into a parse first, looking only at boxes inside `### Task N:` and `### Iteration N:` sections, and closing the current task when a `##` heading shows up so the boxes below are not attached to the task above. The same change exempted boxes whose text contains `[ ]` or `[x]`: the template has a line like
 
 ```markdown
 - [ ] use this format for [ ] unchecked items
@@ -95,9 +95,9 @@ This commit only touched the empty-bracket kind. What the other forms do on eith
 | `s[x]`, `mark all tasks [x]` | matches | matches |
 | `["CLAUDE.md"]`, `a[0]`, `[=true]` | no match | no match |
 
-`[ ]`, `[x]` and the two-space form are the cell kept on purpose: those two markers are what the plan format defines, and they should match. `s[x]` and `mark all tasks [x]` are the cell it does not cover: written that way in task text, the whole box still reads as an example. The tab cell is only the shape of the regex — the parent let the class stand empty while `\s*` ate the tab, and the merge requires the class, which accepts only a space or an `x`, leaving no character for a lone tab.
+`[ ]`, `[x]` and the two-space form are the cell kept on purpose: those two markers are what the plan format defines, and they should match. `s[x]` and `mark all tasks [x]` are the cell it does not cover: written that way in task text, the whole box still reads as an example. The tab cell is only the shape of the regex: the parent let the class stand empty while `\s*` ate the tab, and the merge requires the class, which accepts only a space or an `x`, leaving no character for a lone tab.
 
-The test this PR adds covers the `[]string` line only: it asserts `IsActionable()` is true and `HasUncompletedActionableWork()` is true. The two neighbouring cases still hold the old behaviour — `- [ ] use this format for [ ] unchecked items` stays not actionable, and the real task next to `- [ ] use [ ] for format example` still counts.
+The test this PR adds covers the `[]string` line only: it asserts `IsActionable()` is true and `HasUncompletedActionableWork()` is true. The two neighbouring cases still hold the old behaviour: `- [ ] use this format for [ ] unchecked items` stays not actionable, and the real task next to `- [ ] use [ ] for format example` still counts.
 
 The patch was kept to the smallest change: make the character class mandatory and leave the exemption alone. As long as the exemption stands, the only way to tell which box is not a task is to read the text.
 
@@ -123,7 +123,7 @@ The tests were rewritten along with it, +128/−45 in `parse_test.go` alone; the
 
 So both layers are still in place: `[]string` reads as an example, and so do `s[x]` and `mark all tasks [x]`. What ships next is #486's wholesale deletion, not #484's single character.
 
-Task text in a plan often quotes a signature — Go's `[]string`, Python argparse's `default=[]`, shell's `a[0]`. On v1.7.0 the first two let the completion gate open early. For a plan that has not run, scan it with the grep from the top; a hit means either split the task so no bracket pair sits in its text, or wait for a release that carries #486. In ralphex's own repository that command hits 0 lines today, because the 16 are ticked `[x]` inside `completed/`; put any one of them back to `- [ ]` and it hits.
+Task text in a plan often quotes a signature: Go's `[]string`, Python argparse's `default=[]`, shell's `a[0]`. On v1.7.0 the first two let the completion gate open early. For a plan that has not run, scan it with the grep from the top; a hit means either split the task so no bracket pair sits in its text, or wait for a release that carries #486. In ralphex's own repository that command hits 0 lines today, because the 16 are ticked `[x]` inside `completed/`; put any one of them back to `- [ ]` and it hits.
 
 ## Reproduction
 

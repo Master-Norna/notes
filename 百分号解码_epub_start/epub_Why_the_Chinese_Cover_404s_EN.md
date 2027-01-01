@@ -19,13 +19,13 @@ let path = request.uri().path().trim_start_matches('/');
 let result = serve_entry(ctx.app_handle(), path);
 ```
 
-[These two lines](https://github.com/CaramelizedCUDA/epub-start/blob/ed7e300bfa894acc3854c2012db9e67a264bbd14/src-tauri/src/protocol/mod.rs#L13-L14) hand the URI path to `serve_entry` as it is. `serve_entry` runs `normalize_entry_path` for structural checks — it rejects empty paths, backslashes, `..`, absolute paths — but never changes a byte. Then `read_book_resource` compares that string with ZIP entry names literally.
+[These two lines](https://github.com/CaramelizedCUDA/epub-start/blob/ed7e300bfa894acc3854c2012db9e67a264bbd14/src-tauri/src/protocol/mod.rs#L13-L14) hand the URI path to `serve_entry` as it is. `serve_entry` runs `normalize_entry_path` for structural checks (it rejects empty paths, backslashes, `..`, absolute paths) but never changes a byte. Then `read_book_resource` compares that string with ZIP entry names literally.
 
 A browser does not put `图` on the request line. Under [RFC 3986 §2.1](https://www.rfc-editor.org/rfc/rfc3986#section-2.1), data bytes in a URI are written as `%` followed by two hex digits, so the UTF-8 bytes of 图 become `%E5%9B%BE`. By the time the request reaches the handler, `request.uri().path()` is still in that encoded form. **The same entry name is not the same string inside a ZIP and inside a URI.**
 
 ## Who decodes
 
-A URI crosses several layers between the browser and the ZIP, and each layer can rewrite the string. Decoding belongs to the layer where the URI stops being a URI and becomes an entry name — and it should happen exactly once.
+A URI crosses several layers between the browser and the ZIP, and each layer can rewrite the string. Decoding belongs to the layer where the URI stops being a URI and becomes an entry name, and it should happen exactly once.
 
 The same runtime already had a correct example. Tauri's asset protocol does it at the entrance of [`crates/tauri/src/protocol/asset.rs`](https://github.com/tauri-apps/tauri/blob/tauri-v2.11.5/crates/tauri/src/protocol/asset.rs#L35-L38):
 
@@ -43,7 +43,7 @@ The fix is [protocol/mod.rs, lines 136-172](https://github.com/CaramelizedCUDA/e
 
 `normalize_entry_path` rejects `..`. That check only means something once it sees the decoded path.
 
-Validate first, and `%2E%2E/secret` passes as an ordinary directory name: no backslash, not starting with `/`, not `..`. Only after decoding does it become `../secret` — by which point the lookup is already inside the ZIP. The fix flips the order: decode, then validate. `%2E%2E/secret` becomes `../secret`, is rejected in `normalize_entry_path`, and returns 403.
+Validate first, and `%2E%2E/secret` passes as an ordinary directory name: no backslash, not starting with `/`, not `..`. Only after decoding does it become `../secret`, by which point the lookup is already inside the ZIP. The fix flips the order: decode, then validate. `%2E%2E/secret` becomes `../secret`, is rejected in `normalize_entry_path`, and returns 403.
 
 In the demo that row is `encoded dot-dot`: 404 before, because the literal entry `%2E%2E/secret` does not exist; 403 after. **Decoding has to come before validation**, otherwise the validation is looking at a disguise.
 
@@ -67,7 +67,7 @@ The demo shows the cost. The entry `OEBPS/100%.png` is looked up literally befor
 .register_uri_scheme_protocol("epub", epub_protocol)
 ```
 
-Once epub.js opens `epub://localhost/book/<id>/`, every relative address inside the book resolves onto that prefix. Chapter xhtml, stylesheets, fonts, images — each of them comes through the same entrance. What broke was not "that one cover image" but every entry whose name cannot sit verbatim in a URL.
+Once epub.js opens `epub://localhost/book/<id>/`, every relative address inside the book resolves onto that prefix. Chapter xhtml, stylesheets, fonts, images: each of them comes through the same entrance. What broke was not "that one cover image" but every entry whose name cannot sit verbatim in a URL.
 
 Chinese books carry a fair number of those: `OEBPS/图片/封面.png`, `OEBPS/字体/正文.ttf`; a book with a hand-replaced cover often keeps a `cover v2.png` with a space in it. On the other hand `META-INF/container.xml` and `OEBPS/chapter.xhtml` were always fine, which is why the symptom reads as "text opens, all images are broken" and sends people off to image formats and decoders.
 
@@ -131,7 +131,7 @@ Those five are the 404 list from before the fix; the other three ASCII entries w
 
 ## Will the new 400 hit anything
 
-400 is the only new status code, and three situations reach it: fewer than two characters after `%`, a non-hex digit, or decoded bytes that are not valid UTF-8. A real browser cannot send the first two — it always writes `%` as `%25`, so the entry `100%.png` travels as `100%25.png`, decodes back to `100%.png` and returns 200 as usual. The row "raw `100%.png`" answers 400 because the demo deliberately puts `100%.png` on the line unencoded; no browser does that.
+400 is the only new status code, and three situations reach it: fewer than two characters after `%`, a non-hex digit, or decoded bytes that are not valid UTF-8. A real browser cannot send the first two; it always writes `%` as `%25`, so the entry `100%.png` travels as `100%25.png`, decodes back to `100%.png` and returns 200 as usual. The row "raw `100%.png`" answers 400 because the demo deliberately puts `100%.png` on the line unencoded; no browser does that.
 
 403 is not new, it simply was unreachable before: `%2E%2E` decodes to `..` and `normalize_entry_path` stops it. Before the fix it became a 404 first (the literal lookup missed), so it never got as far as validation.
 
@@ -139,6 +139,6 @@ Those five are the 404 list from before the fix; the other three ASCII entries w
 
 The merge adds three tests in the same file, one for each of the positions above: decoding ([`uri_path_decodes_percent_encoded_entries`, line 381](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src-tauri/src/protocol/mod.rs#L381)), decode failure ([`uri_path_rejects_invalid_percent_encoding`, line 401](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src-tauri/src/protocol/mod.rs#L401)) and decode-then-validate ([`percent_encoded_traversal_is_decoded_then_rejected`, line 409](https://github.com/CaramelizedCUDA/epub-start/blob/a349b9e1e4bed5b927b6a9dd3da56cc5ed74d19f/src-tauri/src/protocol/mod.rs#L409)).
 
-The maintainer ran `cargo fmt --check`, `cargo check --locked` and `cargo test --locked protocol::tests` on an isolated snapshot of the PR head — 15 tests, including the 3 new ones. Loading inside a WebView was not run, so "the viewer side still breaks" rests on the reasoning in that review comment, not on an upstream measurement.
+The maintainer ran `cargo fmt --check`, `cargo check --locked` and `cargo test --locked protocol::tests` on an isolated snapshot of the PR head (15 tests, including the 3 new ones). Loading inside a WebView was not run, so "the viewer side still breaks" rests on the reasoning in that review comment, not on an upstream measurement.
 
 The patch is small, and only three positions really need a decision: decode once at the entrance, validate what was decoded, and never decode a layer twice. Move any one of them and a group of numbers in the table flips.
