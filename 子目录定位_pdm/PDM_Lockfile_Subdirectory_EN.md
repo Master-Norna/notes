@@ -60,7 +60,7 @@ That is also where the tempting wrong turn sits: the fragment really is gone fro
 
 But [`get_full_url()`](https://github.com/pdm-project/pdm/blob/f01b85810baacec4c8a22168da3f9e54550adb14/src/pdm/models/requirements.py#L372-L407) dropping the fragment is not the decision to overturn here. A download address says which archive to fetch; which project to take out of that archive is pylock’s own `archive.subdirectory` field. The URL no longer carrying the selector is no reason for the selector to vanish from the record entirely.
 
-**What was lost was not a tail of the download address, but a project location that one format conversion failed to catch.**
+**What was lost was a project location that one format conversion failed to catch, not a tail of the download address.**
 
 ## 3. The hash is correct, and therefore cannot vouch for this
 
@@ -84,7 +84,7 @@ A single ZIP can easily contain several `pyproject.toml`. Pick parent, pick chil
 
 ![Three projects inside one bundle.zip: without a selector the archive record re-unpacks at the root, with subdirectory it lands in src/a&b](assets/fig1_archive_selection.png)
 
-So an identical hash is not the contradiction in this counterexample but its most important condition: the file never changed; what changed is which directory you stand in when interpreting it.
+So an identical hash is no contradiction in this counterexample; it is its most important condition: the file never changed; what changed is which directory you stand in when interpreting it.
 
 ## 4. Two lines that bring back a location, not a package name
 

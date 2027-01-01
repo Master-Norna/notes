@@ -37,7 +37,7 @@ def data_received(self, data: bytes) -> None:
 
 `read_event` 用来叫醒等待中的接收者；`read_queue` 用来保存数据。这个 `deque()` 没有设置容量上限，`data_received()` 里也没有“队列超过某个大小就暂停”的判断。
 
-那正常情况下，谁来阻止它一直增长？答案在 `receive()`。AnyIO 并不是始终开着读取、等队列满了再停，而是在需要等新数据时恢复读取，等到数据后再暂停。客户端连接刚建好时，也会先调用一次 `pause_reading()`（[connect_tcp](https://github.com/agronholm/anyio/blob/6219807568bd7c32f2c08f923c7d93f95c836127/src/anyio/_backends/_asyncio.py#L2915-L2926)）。
+那正常情况下，谁来阻止它一直增长？答案在 `receive()`。AnyIO 没有始终开着读取、等队列满了再停：它在需要等新数据时恢复读取，等到数据后再暂停。客户端连接刚建好时，也会先调用一次 `pause_reading()`（[connect_tcp](https://github.com/agronholm/anyio/blob/6219807568bd7c32f2c08f923c7d93f95c836127/src/anyio/_backends/_asyncio.py#L2915-L2926)）。
 
 `pause_reading()` 暂停的是 transport 向 protocol 交付数据。这让应用暂时不消费时，数据不再源源不断地搬进这个 Python 队列；随着内核接收缓冲填满，TCP 的流量控制会逐步把压力传回发送端。这就是这里的背压：接收者处理不过来，不能靠本进程无限存着来掩盖。
 

@@ -74,7 +74,7 @@ command = D:\Program Files\python.exe -m venv E:\项目\天籁\.venv
 
 第二份说明了一件容易看错的事：`D:\Program Files\python.exe`（3.11.6）在这台机器上不是「多装的一份 Python」，它是另一个 venv 的地基。`home` 记的是绝对路径，venv 目录里又没有 `python311.dll` 和 `Lib\os.py`，这层依赖是硬的：venv 目录随手能重建，`home` 指的那份 base 不能挪。
 
-同理，主力的 3.12 也不是 `E:\聊天记录\.yan\环境\py` 里那份，而是 `…\python\cpython-3.12-windows-x86_64-none` 里那份。venv 是壳，base 才是解释器。
+同理，主力的 3.12 是 `…\python\cpython-3.12-windows-x86_64-none` 里那份，不是 `E:\聊天记录\.yan\环境\py` 里那份。venv 是壳，base 才是解释器。
 
 ## `py` 是另一个程序，不读 PATH
 

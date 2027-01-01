@@ -33,7 +33,7 @@ An item needs something behind it. The graph accepts four kinds:
 
 From weakest to strongest: files are cheapest, re-read after every tool round; tests are the most expensive, run only at the start of an answer, when sealing an item, and before wrapping up. Probes and tests follow the permission mode: under ask-first, only the clearly read-only ones run on their own.
 
-At the moment an item is sealed, the program records the fingerprint of each piece of evidence and the revision of each premise's wording. From then on, if evidence changes, wording changes, or a premise is added afterwards, the item drops to needs-review, not back to in-progress, but "the basis on which this used to hold is gone, take a look".
+At the moment an item is sealed, the program records the fingerprint of each piece of evidence and the revision of each premise's wording. From then on, if evidence changes, wording changes, or a premise is added afterwards, the item drops to needs-review, not back to in-progress, carrying the note "the basis on which this used to hold is gone, take a look".
 
 ## Conclusions propagate upward
 

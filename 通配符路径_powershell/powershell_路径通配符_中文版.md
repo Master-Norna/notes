@@ -25,7 +25,7 @@
 
 两壳输出逐项一致，只有报错文案语言不同：5.1 打英文，7 在本机打中文。同一个路径换 `-LiteralPath`，场景 A 里 Test-Path 报 True、Get-ChildItem 数出 1 项：问题不在目录，在 `-Path` 对字符串的解释。
 
-两个细节值得单独点名。一是 `Get-Content` 的报错文案（场景 A）："An object at the specified path ...\v1.0[beta]\inside.txt does not exist, or has been filtered by the -Include or -Exclude parameter."：命令里根本没有 -Include 和 -Exclude，报错却把嫌疑往它们身上引；目录不是被筛掉了，是模式压根没匹配上。二是 Remove-Item 在场景 A 的「无错误、目录还在」：通配符匹配到 0 个目标，删除 0 个也算成功。场景 B 的 Get-ChildItem 是另一种长相：有输出、输出看着正常：内容只是诱饵目录的。0 项会让你回头查路径，「看着正常的输出」只会让你继续往下走。
+两个细节值得单独点名。一是 `Get-Content` 的报错文案（场景 A）："An object at the specified path ...\v1.0[beta]\inside.txt does not exist, or has been filtered by the -Include or -Exclude parameter."：命令里根本没有 -Include 和 -Exclude，报错却把嫌疑往它们身上引；目录压根没被筛掉，只是模式没匹配上。二是 Remove-Item 在场景 A 的「无错误、目录还在」：通配符匹配到 0 个目标，删除 0 个也算成功。场景 B 的 Get-ChildItem 是另一种长相：有输出、输出看着正常：内容只是诱饵目录的。0 项会让你回头查路径，「看着正常的输出」只会让你继续往下走。
 
 最常见的脚本模式也会中招：先查再建：
 

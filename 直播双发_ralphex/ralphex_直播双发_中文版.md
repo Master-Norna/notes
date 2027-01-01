@@ -56,7 +56,7 @@ session.markLiveOutput()
 
 > the in-run duplication is gone, but the session still gets the whole run replayed once the run ends.
 
-路径是这样的：run 结束，[`RefreshStates`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session_manager.go#L383) 发现会话不再活跃，状态改成 completed，停掉 tailer，然后清掉 `liveOutput`。但 session 从来没有被标记成 loaded：它的内容不是从文件加载的，是 `BroadcastLogger` 直接推的。`lastOffset` 也还是 0。
+路径是这样的：run 结束，[`RefreshStates`](https://github.com/umputun/ralphex/blob/4647771bbe038b0a83e831ffcc07cf7ee978908b/pkg/web/session_manager.go#L383) 发现会话不再活跃，状态改成 completed，停掉 tailer，然后清掉 `liveOutput`。但 session 从来没有被标记成 loaded：它的内容由 `BroadcastLogger` 直接推来，没从文件加载过。`lastOffset` 也还是 0。
 
 下一次目录扫描（比如同目录里另一个 `--worktree` run 写了新的进度文件）会再走一遍 `updateSession`。这次 session 不是 live 了，`MarkLoadedIfNot` 返回 true，`lastOffset == 0`，loader 把整个文件读进同一个 session。所有行第二次出现，刷新页面也一样。
 

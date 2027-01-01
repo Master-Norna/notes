@@ -102,7 +102,7 @@ with open("bad.csv", "r", newline="", encoding="utf-8") as fin, \
 
 ## 判据
 
-Python 的 csv 模块自带 `\r\n` 行结束符，Windows 文本层默认再把 `\n` 翻成 `\r\n`，两者叠加使每行结尾成 `\r\r\n`、读回夹空行；**写和读都要 `open(..., newline='')`**，Linux 上没有这层翻译所以看不出来。症状的显隐随读法变：csv.reader 让空行显形，DictReader、pandas 会把它们吞掉、行数看着正常，但字节仍是坏的非标准 CSV。这不是 csv 模块的 bug，是文本层换行翻译与 CSV 自带行结束符的叠加：文档要求开文件就带 `newline=''`，照做即可。一句话：写 CSV 开文件必带 `newline=''`，这是文档的硬性要求。
+Python 的 csv 模块自带 `\r\n` 行结束符，Windows 文本层默认再把 `\n` 翻成 `\r\n`，两者叠加使每行结尾成 `\r\r\n`、读回夹空行；**写和读都要 `open(..., newline='')`**，Linux 上没有这层翻译所以看不出来。症状的显隐随读法变：csv.reader 让空行显形，DictReader、pandas 会把它们吞掉、行数看着正常，但字节仍是坏的非标准 CSV。csv 模块本身没有 bug：问题在文本层换行翻译叠上 CSV 自带行结束符。文档要求开文件就带 `newline=''`，照做即可。一句话：写 CSV 开文件必带 `newline=''`，这是文档的硬性要求。
 
 ---
 
