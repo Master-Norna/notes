@@ -115,7 +115,7 @@ PATH、注册表、环境变量、uv 目录，四本账各找各的解释器
 
 注册表写了，当前进程与子进程都看不到；新开一个终端才有
 
-<sub>2026-12-14 · 未发平台</sub>
+<sub>2026-12-14 · [CSDN](https://blog.csdn.net/MsterNZ/article/details/173373222)</sub>
 
 </td>
 </tr>

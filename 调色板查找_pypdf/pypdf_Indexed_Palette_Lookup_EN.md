@@ -97,7 +97,7 @@ The images in the first three rows are 2×1 and compress to a few dozen bytes; t
 
 ## The fix
 
-#4558 changes only the guard's condition:
+\#4558 changes only the guard's condition:
 
 ```python
 -    if img.mode == "1" and nb == 0:
@@ -112,7 +112,7 @@ Cannot apply lookup for base /SomethingUnknown to image with mode P. Please shar
 
 The image comes out. The signal that matches on 7.2.0 is the other line: the log first reports `hival 999 of /Indexed color space exceeds the maximum of 255 ... Ignoring additional lookup entries`, then the `ValueError` follows.
 
-#4550 brings `mode` out of the function:
+\#4550 brings `mode` out of the function:
 
 ```python
 return _convert_image(image=img, mode="L" if base == ColorSpaces.DEVICE_GRAY else "RGB"), mode

@@ -14,12 +14,12 @@ The fix is [GHSA-fhff-j4m8-439h](https://github.com/py-pdf/pypdf/security/adviso
 
 The 7.0.0 advisory is GHSA-rfv5-695j-j993, affecting `< 7.0.0`, fixed by [#4361](https://github.com/py-pdf/pypdf/pull/4361) "SEC: Apply image size limits more strictly". Before that, `_validate_image_size()` had exactly one caller, `_create_image_from_bytes()`. On that path pypdf assembles the image itself from the samples in the PDF stream, and the modes it can reach are `1`, `L`, `P`, `RGB`, `RGBA`, `CMYK`. For the first three and the last two the name happens to be as long as the pixel is wide; `RGB` is 3 against 4, 25% short.
 
-#4361 pushed the check out to three more entry points: `_create_image_from_buffer()`, `_convert_image()`, `_merge_image()`. An image opened from a container takes whatever mode Pillow's decoder hands it, and that can be `I`, `F`, `I;16`. With the check standing there, errors that used to be out of reach came into reach.
+\#4361 pushed the check out to three more entry points: `_create_image_from_buffer()`, `_convert_image()`, `_merge_image()`. An image opened from a container takes whatever mode Pillow's decoder hands it, and that can be `I`, `F`, `I;16`. With the check standing there, errors that used to be out of reach came into reach.
 
 - `I` and `F`: name 1, actual 4 (the limit is multiplied by four);
 - the `I;16` family: name 4 or 5, actual 2 (the limit is cut by more than half).
 
-#4361 merged at 10:30 on 6 November, 7.0.0 shipped at 12:09, that advisory went up at 12:13. #4374 merged at 11:15 on 10 November, 7.0.1 shipped at 11:47, the follow-up at 11:48. In between: 3 days, 23 hours, 37 minutes.
+\#4361 merged at 10:30 on 6 November, 7.0.0 shipped at 12:09, that advisory went up at 12:13. #4374 merged at 11:15 on 10 November, 7.0.1 shipped at 11:47, the follow-up at 11:48. In between: 3 days, 23 hours, 37 minutes.
 
 The Impact section is short:
 

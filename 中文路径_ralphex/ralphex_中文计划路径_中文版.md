@@ -50,7 +50,7 @@ return path
 
 四月那次不止改了比较：新增一个 `resolveFilesystemCase`，在 `CreateBranchForPlan`、`CreateWorktreeForPlan`、`CommitPlanFile` 的 `git add` 之前各加一行，把计划文件名按盘上的大小写捋直：macOS 上两个只差大小写的名字指向同一个文件，git 却按写进盘上的那个报。
 
-#454 留下的注释，字面就是这次 bug 的前传：
+\#454 留下的注释，字面就是这次 bug 的前传：
 
 > an unconverted result would never match the paths git reports back
 

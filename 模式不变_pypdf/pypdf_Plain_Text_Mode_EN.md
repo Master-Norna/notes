@@ -8,7 +8,7 @@ pypdf extracts text in two modes. Plain mode concatenates strings in content-str
 
 The fork is historical: layout mode was added later, kept its own font lookup, and never got merged back.
 
-#4620 sets out to remove the difference. It adds `_create_fonts()` (`pypdf/_page.py:142`), which pulls out "build a Font object from the `/Font` dictionary" so both modes can share it. Only the same fonts through the same dereference can make the two outputs match.
+\#4620 sets out to remove the difference. It adds `_create_fonts()` (`pypdf/_page.py:142`), which pulls out "build a Font object from the `/Font` dictionary" so both modes can share it. Only the same fonts through the same dereference can make the two outputs match.
 
 The old `_layout_mode_fonts()` is deleted outright, with no reference left anywhere in the tree, and three docstrings in `_fixed_width_page.py` were changed along with it. That step says more about the intent than the new function does: two lookups collapsed into one.
 

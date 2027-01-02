@@ -75,7 +75,7 @@ tokio-util 用的是层级轮，6 层 × 64 槽：
 
 `+1` 干的就是这一件事：**扫描起点从 `now` 槽往后挪一格，跳过它。** 因为 `now` 槽里能装的，最多就是"一整圈之后"的那个最远条目，把它跳过，才能看到槽 1 里真正更近的定时器。
 
-**更正：**首篇曾在这里写“低层当前槽永远为空，因此全层 `+1` 无害”。这个推论漏掉了级联路径：条目逐级下沉后可以落进低层当前槽，所以最终实现只在顶层加偏移。顶层原问题的解释仍适用，低层反例见[续篇](时间轮_续篇_只在顶层加一_中文版.md)。
+**更正**：首篇曾在这里写“低层当前槽永远为空，因此全层 `+1` 无害”。这个推论漏掉了级联路径：条目逐级下沉后可以落进低层当前槽，所以最终实现只在顶层加偏移。顶层原问题的解释仍适用，低层反例见[续篇](时间轮_续篇_只在顶层加一_中文版.md)。
 
 ---
 
@@ -145,9 +145,9 @@ pgdog 的 runtime driver 每次 `park` 前只取**一次** `poll_at`，然后睡
 
 |年|论文|出处|一句话|引\*|
 |-|-|-|-|-|
-|1987|Varghese \& Lauck, *Hashed and hierarchical timing wheels*|SOSP '87（DEC）|奠基：O(1) 哈希轮 + 层级轮|89（期刊版另 51）|
-|1998|Costello \& Varghese, *Redesigning the BSD timer facilities*|Softw. Pract. Exper.|时间轮真正落进 NetBSD 内核|3|
-|1999/2000|Aron \& Druschel, *Soft timers*|SOSP '99 / TOCS 2000|微秒级软件定时器，为网络处理免中断|103|
+|1987|Varghese & Lauck, *Hashed and hierarchical timing wheels*|SOSP '87（DEC）|奠基：O(1) 哈希轮 + 层级轮|89（期刊版另 51）|
+|1998|Costello & Varghese, *Redesigning the BSD timer facilities*|Softw. Pract. Exper.|时间轮真正落进 NetBSD 内核|3|
+|1999/2000|Aron & Druschel, *Soft timers*|SOSP '99 / TOCS 2000|微秒级软件定时器，为网络处理免中断|103|
 |2017|Saeed et al.（Georgia Tech + Google）, *Carousel*|SIGCOMM '17|端侧流量整形，百万级流|104|
 |2019|Lev-Libfeld, *Lawn*|arXiv|按 TTL 分桶，去掉层级，攻 overflow 问题|—|
 |2026|tokio-util wheel|Rust 用户态|6 层级轮，任意 TTL，`+1` 解顶层伪环|—|
@@ -197,7 +197,7 @@ Lawn 的核心思想：**不按"到期时刻"分桶，按 TTL 值分桶。** 每
 
 ## 脚注
 
-① 写作中纠正过两处早期误记：1987 的作者（曾误记为 Andersson \& Erlick，实为 Varghese \& Lauck）；"搬进 OS"（曾误归给 1987，实为 1998）。凭印象记作者/年份是常态，下笔前逐条重查是应做的。
+① 写作中纠正过两处早期误记：1987 的作者（曾误记为 Andersson & Erlick，实为 Varghese & Lauck）；"搬进 OS"（曾误归给 1987，实为 1998）。凭印象记作者/年份是常态，下笔前逐条重查是应做的。
 
 ② 方法注记：定位/元数据/引文网络/摘要用 OpenAlex REST（无 key）；参考文献用 Crossref（按 DOI）；图谱可视化用 Semantic Scholar 网页；**代码行为用独立 crate 双版本实测**（fixed/buggy 逐字节相同、只差 `+1`，release 模式跑）。每个"论文声称 X"标了来源级别，每个代码断言带行号或实测输出。
 

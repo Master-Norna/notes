@@ -14,7 +14,7 @@
 
 7.0.0 的公告是 GHSA-rfv5-695j-j993，影响 `< 7.0.0`，修法是 [#4361](https://github.com/py-pdf/pypdf/pull/4361)「SEC: Apply image size limits more strictly」。改之前，`_validate_image_size()` 只被 `_create_image_from_bytes()` 调用。那一条路径上，pypdf 自己把 PDF 流里的采样拼成图像，能走到的模式只有 `1`、`L`、`P`、`RGB`、`RGBA`、`CMYK`：前三个和最后两个的名字长度恰好等于字节数，`RGB` 是 3 对 4，差 25%。
 
-#4361 把检查推到另外三个入口：`_create_image_from_buffer()`、`_convert_image()`、`_merge_image()`。从容器里打开的图像，模式由 Pillow 解码决定，可能是 `I`、`F`、`I;16`。这一推，原来够不着的错法就够得着了。
+\#4361 把检查推到另外三个入口：`_create_image_from_buffer()`、`_convert_image()`、`_merge_image()`。从容器里打开的图像，模式由 Pillow 解码决定，可能是 `I`、`F`、`I;16`。这一推，原来够不着的错法就够得着了。
 
 - `I` 和 `F`：名字 1，实际 4，上限被放大到 4 倍；
 - `I;16` 一族：名字 4 或 5，实际 2，上限被砍掉一半以上。

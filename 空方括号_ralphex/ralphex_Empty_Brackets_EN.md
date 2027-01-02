@@ -51,7 +51,7 @@ The gate asks that question in two places. When a task section parses, it walks 
 
 Before [#222](https://github.com/umputun/ralphex/pull/222) (merged 2026-03-17, +275/−20) the completion check did one thing: read the plan line by line and, on seeing `- [ ]`, conclude there was work left. Plan templates also carry checkboxes in `## Success criteria`, `## Overview` and `## Context` sections. Nothing will ever tick those, so the completion signal was rejected every time and the run looped until the iteration cap.
 
-#222 turned the check into a parse first, looking only at boxes inside `### Task N:` and `### Iteration N:` sections, and closing the current task when a `##` heading shows up so the boxes below are not attached to the task above. The same change exempted boxes whose text contains `[ ]` or `[x]`: the template has a line like
+\#222 turned the check into a parse first, looking only at boxes inside `### Task N:` and `### Iteration N:` sections, and closing the current task when a `##` heading shows up so the boxes below are not attached to the task above. The same change exempted boxes whose text contains `[ ]` or `[x]`: the template has a line like
 
 ```markdown
 - [ ] use this format for [ ] unchecked items

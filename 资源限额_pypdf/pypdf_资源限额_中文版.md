@@ -14,7 +14,7 @@ pypdf 对 `/ToUnicode` 并不是没有防线。`_cmap.py` 里有个 `MAPPING_DIC
 
 这一整段整理，在 7.3.1 之前没有任何上限。攻击载荷因此可以这样设计：`/ToUnicode` 流里全是 `]`，没有一条合法的 bfchar/bfrange，`_check_mapping_size` 永远等不到触发（它数的是映射条目，而映射条目是 0），可 `prepare_cm` 已经对这 400 万字节做了十来遍全段扫描和复制，`parse_cm` 又切出一个约 400 万项的行列表。400 万个 `]`，峰值近 300 MB、3.3 秒，换来一张空表。载荷还能更大：`maximum_declared_stream_length` 默认允许 75 MB 的流，800 万个 `]` 实测就是 6.8 秒、552 MB，照这个比例往上走。
 
-#4613 的修法是在 `prepare_cm` 动手之前先估一笔账。估的正是这次整理将要产生的结构项总数：`<` 的个数决定按 `<` split 出多少段，`]` 的个数决定 replace 之后多出多少个换行、也就是 parse 阶段会切出多少行，`\n` 与 `\r` 是流里本来就有的换行，而 `beginbfchar` 等六个标记各乘二——每次 replace 会在标记前后各插一个换行。加起来超过上限就直接抛，一个字节都不用动：
+\#4613 的修法是在 `prepare_cm` 动手之前先估一笔账。估的正是这次整理将要产生的结构项总数：`<` 的个数决定按 `<` split 出多少段，`]` 的个数决定 replace 之后多出多少个换行、也就是 parse 阶段会切出多少行，`\n` 与 `\r` 是流里本来就有的换行，而 `beginbfchar` 等六个标记各乘二——每次 replace 会在标记前后各插一个换行。加起来超过上限就直接抛，一个字节都不用动：
 
 ```python
 MAX_CMAP_PREPARATION_STRUCTURAL_ITEMS = MAPPING_DICTIONARY_SIZE_LIMIT * 2 + 64  # = 200064
@@ -36,7 +36,7 @@ MAX_CMAP_PREPARATION_STRUCTURAL_ITEMS = MAPPING_DICTIONARY_SIZE_LIMIT * 2 + 64  
 
 单个数组另有 `array_maximum_element_count`（10 万元素）的上限，可它顶的是一个数组，顶不了多个节点各自顶着上限的累计。一棵 10 叶子、每叶 4.9 万对（9.8 万元素，卡在数组上限之下）的名字树，总共 49 万对，旧代码照单全收：6.4 秒，峰值 1.29 GB，建出 49 万条 Destination 对象。
 
-#4612 的修法是把计数补到正确的粒度：进 `/Names` 数组之前 `entry_count += len(names) // 2`（名字成对出现），进 `/Dests` 字典之前 `entry_count += len(node)`，都是先查后做。同一棵 49 万对的树，7.3.1 在第 3 个叶子处累计到 147,004、超过 10 万就抛了，前两个叶子的 9.8 万对是它放行的全部。
+\#4612 的修法是把计数补到正确的粒度：进 `/Names` 数组之前 `entry_count += len(names) // 2`（名字成对出现），进 `/Dests` 字典之前 `entry_count += len(node)`，都是先查后做。同一棵 49 万对的树，7.3.1 在第 3 个叶子处累计到 147,004、超过 10 万就抛了，前两个叶子的 9.8 万对是它放行的全部。
 
 ## outline：读的那条路限了，写的没有
 
@@ -44,7 +44,7 @@ MAX_CMAP_PREPARATION_STRUCTURAL_ITEMS = MAPPING_DICTIONARY_SIZE_LIMIT * 2 + 64  
 
 演示不需要大文件：20 条 outline，把限额临时调成 5（和上游测试同一个办法）。`reader.outline` 在 7.3.0 和 7.3.1 上都抛「6 > 5」，读的那条路两版都限着。`writer.append` 在 7.3.0 上放行，把 20 条全过滤完；在 7.3.1 上抛同样的「6 > 5」。深度同理：150 层嵌套的 outline，7.3.0 放行，7.3.1 在深度 101 处抛「101 > 100」。
 
-#4610 给 `_get_filtered_outline` 加了 `depth` 参数和一个共享的 `_TraversalState`（计条目数），递归之前查深度、建每一条之前查条目，报错的消息格式和读的那条路一模一样。
+\#4610 给 `_get_filtered_outline` 加了 `depth` 参数和一个共享的 `_TraversalState`（计条目数），递归之前查深度、建每一条之前查条目，报错的消息格式和读的那条路一模一样。
 
 ## 同一句判据
 

@@ -97,7 +97,7 @@ demo 的第三列只修了前者：CMYK 那格回到 PNG 190 字节，另外三�
 
 ## 修法
 
-#4558 只改了守卫的条件：
+\#4558 只改了守卫的条件：
 
 ```python
 -    if img.mode == "1" and nb == 0:
@@ -112,7 +112,7 @@ Cannot apply lookup for base /SomethingUnknown to image with mode P. Please shar
 
 图照常出来。7.2.0 里能对上的信号是另一条：日志先报 `hival 999 of /Indexed color space exceeds the maximum of 255 ... Ignoring additional lookup entries`，随后抛 `ValueError`，就是这条。
 
-#4550 把 `mode` 从函数里带出来：
+\#4550 把 `mode` 从函数里带出来：
 
 ```python
 return _convert_image(image=img, mode="L" if base == ColorSpaces.DEVICE_GRAY else "RGB"), mode
