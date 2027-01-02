@@ -2,13 +2,49 @@
 
 # PDF 与文档
 
-pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的十一条审查判据。
+pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的十四条审查判据。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
 </div>
 
 <table>
+<tr>
+<td width="88" align="center" valign="top"><a href="../旧期望_pypdf/pypdf_旧期望_中文版.md"><img src="../旧期望_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[pypdf 的字面串转义：按规范改对之后，红的是旧期望](../旧期望_pypdf/pypdf_旧期望_中文版.md)**
+
+ISO 32000-1 7.3.4.2 的两条转义规则：`\633` 高位溢出取 `& 0xFF`、未知转义丢反斜杠；tika-935996.pdf 的 `/Creator` 从 `C:\DEB\6338` 变 `C:DEBł8`，三个 CI job 红在旧期望上；#4772 仍 OPEN。
+
+<sub>2027-01-02 · [English](../旧期望_pypdf/pypdf_Stale_Expectation_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../XMP属性_pypdf/pypdf_XMP属性_中文版.md"><img src="../XMP属性_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[pypdf 的 XMP setter：属性写在第三份 rdf:Description 上，它只清第一份](../XMP属性_pypdf/pypdf_XMP属性_中文版.md)**
+
+bag、seq、lang-alt 三组读取器补上属性形态（#4768 的 AttributeError）；Distiller 5 的 XMP 有三份 `rdf:Description`，setter 只清第一份、14 份真实文件旧值残留，`_remove_property()` 清掉所有 `about` 相同的份；#4769 仍 OPEN。
+
+<sub>2027-01-02 · [English](../XMP属性_pypdf/pypdf_XMP_Attribute_EN.md)</sub>
+
+</td>
+</tr>
+<tr>
+<td width="88" align="center" valign="top"><a href="../共享XObject_pypdf/pypdf_共享XObject_中文版.md"><img src="../共享XObject_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[共用一份 /Resources 的 Form XObject：pypdf 的 page.images 列了 201 条路径](../共享XObject_pypdf/pypdf_共享XObject_中文版.md)**
+
+200 个 Form 共用 `/Resources`：base 列出 201 条前缀路径（0.47 秒）、1,200 层深链 RecursionError；head 改迭代 DFS、按对象身份去重，3,703 份语料 7 份真实差异；#4763 仍 OPEN。
+
+<sub>2027-01-02 · [English](../共享XObject_pypdf/pypdf_Shared_XObject_EN.md)</sub>
+
+</td>
+</tr>
 <tr>
 <td width="88" align="center" valign="top"><a href="../重复目标_pypdf/pypdf_书签指向第一份_中文版.md"><img src="../重复目标_pypdf/assets/icon.svg" width="64"></a></td>
 <td valign="top">

@@ -69,6 +69,9 @@ TOPICS = {
     "长度类型_pypdf": ("hatch", "bar", "gap"),  # 一道检查中间断开：比较那一行只挡住一半，剩下的落进 read() 再报一次错
     "嵌入CMap_pypdf": ("stack", "tick", "truncate"),  # 叠起来的段里，后面那段被截到只剩虚线：缺 endcodespacerange，bfchar 段被吞掉
     "重复目标_pypdf": ("grid", "bar", "double"),  # 两套目标索引并排，同名项在写入端只检查其中一套
+    "旧期望_pypdf": ("fence", "tick", "flip"),  # 一排等高的校验里有一条反着指：它守的是旧实现
+    "XMP属性_pypdf": ("stack", "bar", "flip"),  # 三份 Description 叠在一起，清理只落在第一份上
+    "共享XObject_pypdf": ("ring", "bar", "truncate"),  # 共享的资源绕成一圈，前缀路径被截到只剩一条
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----
