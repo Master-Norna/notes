@@ -71,6 +71,8 @@ elif not isinstance(length, int):
 
 评审期间最后一次代码改动是 12-24 的 Windows 夹具修复；12-31 的 `2417da17` 按贡献指南整理测试：helper 改名 `_create_toy_pdf_with_length`，非 strict 用例补上 caplog 断言。随后 stefan6419846 批准，09:48Z 以 `4fcd75e0` 合入 main，#4652 同时关闭。
 
+到 2027-01-02，最新的发行版 7.4.2（2026-12-19）里 `_read_stream_data` 还是 `if length >= 0:` 直接比，修复还没随发行版发出。
+
 **同样是“长度坏了”，先看它在哪一行坏：比较那一行要的是能比的数，`read()` 那一行要的是整数——前置检查若只挡住一半，下一行会替它报错。**
 
 ## 复现
@@ -94,5 +96,18 @@ python -B 长度类型_pypdf\probe_4653_matrix.py $head
 ```
 
 `probe_4653_length.py` 是字典、名字、布尔、字符串、数组、`null` 六种形状，`probe_4653_float.py` 是 `19.0`、`19.5` 与 `-3`、`0`，`probe_4653_strict.py` 是 strict 下的字典、`null` 与缺失，`probe_4653_strict_float.py` 是 strict 下的两个浮点，`probe_4653_matrix.py` 是 17 种形状的全表（含间接引用，并记下每条警告）。head 的源码是 GitHub 的 head tarball 解到 `.yan\长度类型_pypdf\current-head-53a5d952\` 的；base 是 `wt\r13-base`（4b6ca7cb）。合并提交 `4fcd75e0` 的 `_read_stream_data` 与这个快照逐行相同；把 `$head` 换成 `.yan\长度类型_pypdf\current-head-4fcd75e0\pypdf-4fcd75e0` 重跑五份探针，除打印的 `pypdf` 路径外输出相同（`runs/*-merged.txt`）。
+
+`probe_4653_length.py` 在 base 上的六行是这样的（省掉首行 `pypdf from:`）：
+
+```text
+dict     FAIL TypeError: '>=' not supported between instances of 'DictionaryObject' and 'int'
+name     FAIL TypeError: '>=' not supported between instances of 'NameObject' and 'int'
+bool     FAIL TypeError: '>=' not supported between instances of 'BooleanObject' and 'int'
+string   FAIL TypeError: '>=' not supported between instances of 'TextStringObject' and 'int'
+array    FAIL TypeError: '>=' not supported between instances of 'ArrayObject' and 'int'
+null     FAIL TypeError: '>=' not supported between instances of 'NullObject' and 'int'
+```
+
+head 上六行都是 `OK  contents=ContentStream ops=3`，每条前面多一行 `/Length is not an integer @pos=…`，`@pos` 是流里的字节位置（依次 254、243、236、236、239、236），不是长度本身。`probe_4653_float.py` 在 base 上 `19.0` 与 `19.5` 抛 `TypeError: argument should be integer or None, not 'FloatObject'`，在 head 上四行全 `OK`（含 `-3`、`0`）。`probe_4653_strict.py` 也与正文对上：head 的 `strict=False` 三行全是 `OK ContentStream`，`strict=True` 的 `dict`、`null` 两行是 `FAIL PdfStreamError: Stream length is not an integer`、`missing` 行是 `Stream length not defined`；base 上 `dict`、`null` 两行两种模式都停在 `TypeError`。`probe_4653_strict_float.py` 里 head 的 `False` 两行是 `OK ContentStream 3`、`True` 两行是 `FAIL PdfStreamError Stream length is not an integer`，base 四行全是 `TypeError`。`probe_4653_matrix.py` 在 head 上 17 种形状全 `ok`，`warns=[]` 的只有 `int 19`、`negative int -1`、`indirect->19` 与 `indirect dangling` 四行，其余每行一条 `/Length is not an integer` 警告；base 的 17 行里 `ok` 的只有同样四行，其余十三行全是 `TypeError`。
 
 上游：`py-pdf/pypdf`，[#4653](https://github.com/py-pdf/pypdf/pull/4653)，父提交 [`d203d848`](https://github.com/py-pdf/pypdf/commit/d203d848c338aecf70806b852a69a1d2096dc7e1)，合并提交 [`4fcd75e0`](https://github.com/py-pdf/pypdf/commit/4fcd75e0010de3770d3f0b12f0eab0ea0e19e389)。

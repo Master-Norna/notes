@@ -71,6 +71,8 @@ The merged diff touches two files: `pypdf/generic/_data_structures.py` +14 lines
 
 The last code change during review was the 12-24 Windows fixture fix; `2417da17` on 12-31 tidied the tests per the contributing guide: the helper renamed to `_create_toy_pdf_with_length`, the non-strict case given a caplog assertion. Then stefan6419846 approved, and at 09:48Z it merged into main as `4fcd75e0`; #4652 closed at the same time.
 
+As of 2027-01-02, the latest release 7.4.2 (2026-12-19) still has `_read_stream_data` compare `if length >= 0:` directly; the fix has not shipped in a release.
+
 **Same "the length is broken", but look at which line breaks: the comparison line wants something comparable, the `read()` line wants an integer — a check that only blocks half of it leaves the next line to report the error.**
 
 ## How to reproduce
@@ -94,5 +96,18 @@ python -B <article-folder>\probe_4653_matrix.py $head
 ```
 
 `probe_4653_length.py` covers the six shapes dictionary, name, boolean, string, array, `null`; `probe_4653_float.py` covers `19.0`, `19.5` and `-3`, `0`; `probe_4653_strict.py` covers dictionary, `null` and missing under strict; `probe_4653_strict_float.py` covers the two floats under strict; `probe_4653_matrix.py` is the 17-shape full table (indirect references included, every warning recorded). The head source is the GitHub head tarball unpacked into the record folder under `.yan/`; base is a checkout at `4b6ca7cb`. The `_read_stream_data` of merge commit `4fcd75e0` is line for line identical to this snapshot; point `$head` at a checkout of the merge commit and rerun the five probes: the output is the same except for the printed `pypdf` path (`runs/*-merged.txt`).
+
+On base, the six lines of `probe_4653_length.py` look like this (the first `pypdf from:` line omitted):
+
+```text
+dict     FAIL TypeError: '>=' not supported between instances of 'DictionaryObject' and 'int'
+name     FAIL TypeError: '>=' not supported between instances of 'NameObject' and 'int'
+bool     FAIL TypeError: '>=' not supported between instances of 'BooleanObject' and 'int'
+string   FAIL TypeError: '>=' not supported between instances of 'TextStringObject' and 'int'
+array    FAIL TypeError: '>=' not supported between instances of 'ArrayObject' and 'int'
+null     FAIL TypeError: '>=' not supported between instances of 'NullObject' and 'int'
+```
+
+On head all six lines read `OK  contents=ContentStream ops=3`, each preceded by one `/Length is not an integer @pos=…` warning, where `@pos` is the byte position in the stream (254, 243, 236, 236, 239, 236 in order), not the length itself. `probe_4653_float.py` throws `TypeError: argument should be integer or None, not 'FloatObject'` for `19.0` and `19.5` on base and prints `OK` for all four rows on head (`-3` and `0` included). `probe_4653_strict.py` also matches the text: on head the three `strict=False` rows are all `OK ContentStream`, and under `strict=True` the `dict` and `null` rows are `FAIL PdfStreamError: Stream length is not an integer` while the `missing` row is `Stream length not defined`; on base the `dict` and `null` rows stop at `TypeError` in both modes. In `probe_4653_strict_float.py`, the two `False` rows on head are `OK ContentStream 3` and the two `True` rows are `FAIL PdfStreamError Stream length is not an integer`, while all four rows on base are `TypeError`. `probe_4653_matrix.py` prints `ok` for all 17 shapes on head, with `warns=[]` only on `int 19`, `negative int -1`, `indirect->19` and `indirect dangling`, and one `/Length is not an integer` warning on every other row; on base the same four rows are the only `ok` ones, the other thirteen are all `TypeError`.
 
 Upstream: `py-pdf/pypdf`, [#4653](https://github.com/py-pdf/pypdf/pull/4653), parent commit [`d203d848`](https://github.com/py-pdf/pypdf/commit/d203d848c338aecf70806b852a69a1d2096dc7e1), merge commit [`4fcd75e0`](https://github.com/py-pdf/pypdf/commit/4fcd75e0010de3770d3f0b12f0eab0ea0e19e389).
