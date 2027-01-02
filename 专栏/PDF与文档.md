@@ -2,13 +2,25 @@
 
 # PDF 与文档
 
-pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的十条审查判据。
+pypdf 与 epub-start：对象语、页面框、图像与 EPUB 里的中文路径，以及在别人的 PR 上读出来的十一条审查判据。
 
 <sub>[← 笔记总目录](../README.md)</sub>
 
 </div>
 
 <table>
+<tr>
+<td width="88" align="center" valign="top"><a href="../重复目标_pypdf/pypdf_书签指向第一份_中文版.md"><img src="../重复目标_pypdf/assets/icon.svg" width="64"></a></td>
+<td valign="top">
+
+**[合并 PDF 后，第二份书签为什么指向第一份](../重复目标_pypdf/pypdf_书签指向第一份_中文版.md)**
+
+catalog `/Dests` 与 `/Names/Dests` 两套索引；普通 append 在 head 修好，`clone_from` 保留旧字典时第二份仍指向第 0 页，#4733 仍 OPEN。
+
+<sub>2027-01-02 · [English](../重复目标_pypdf/pypdf_Duplicate_Destinations_EN.md)</sub>
+
+</td>
+</tr>
 <tr>
 <td width="88" align="center" valign="top"><a href="../长度类型_pypdf/pypdf_长度非整数_中文版.md"><img src="../长度类型_pypdf/assets/icon.svg" width="64"></a></td>
 <td valign="top">

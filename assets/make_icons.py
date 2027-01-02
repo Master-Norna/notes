@@ -68,6 +68,7 @@ TOPICS = {
     "宿主事件循环_tokio": ("steps", "tick", "missing"),  # 台阶上该转 driver 的那一格只剩虚线空位：宿主拿走边沿，下一次 tick 跳过了 driver
     "长度类型_pypdf": ("hatch", "bar", "gap"),  # 一道检查中间断开：比较那一行只挡住一半，剩下的落进 read() 再报一次错
     "嵌入CMap_pypdf": ("stack", "tick", "truncate"),  # 叠起来的段里，后面那段被截到只剩虚线：缺 endcodespacerange，bfchar 段被吞掉
+    "重复目标_pypdf": ("grid", "bar", "double"),  # 两套目标索引并排，同名项在写入端只检查其中一套
 }
 
 # ---- 记号：point 画在线段中点，line 画整条线段 ----
